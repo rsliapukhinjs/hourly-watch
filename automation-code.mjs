@@ -132,7 +132,7 @@ if(!st.zblock||now>st.zblock){z=await getZeon(st.z);}
 else{z={items:st.z||[],ok:false,status:'backoff'};}
 const d=await getDns(st.dns);
 const zblock=z.ok?null:(z.status==='backoff'?st.zblock:now+3*3600000);
-const all=[].concat(o.items,z.items);
+const all=z.ok?o.items.concat(z.items):o.items.slice();
 const best={};
 for(const i of all){const k=art(i.name);if(!best[k]||i.price<best[k].price)best[k]=i;}
 const oMap={};for(const i of o.items)oMap[art(i.name)]=i;
@@ -158,7 +158,7 @@ const body=rows.slice(0,10).map(function(row,n){
 const stamp=new Date(now).toLocaleString('ru-RU',{timeZone:'Europe/Minsk',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const notes=[];
 if(!o.ok)notes.push('onliner unavailable'+(o.status?' ('+o.status+')':''));
-if(!z.ok)notes.push(z.status==='challenge'?'zeon: anti-bot check shown, prices from last successful fetch':(z.status==='backoff'?'zeon: paused after check':'zeon unavailable'+(z.status?' ('+z.status+')':'')));
+if(!z.ok)notes.push(z.status==='challenge'?'zeon: anti-bot check shown, excluded from RAM table until it passes':(z.status==='backoff'?'zeon: paused after check':'zeon unavailable'+(z.status?' ('+z.status+')':'')));
 if(!d.ok)notes.push('dns unavailable'+(d.status?' ('+d.status+')':''));
 const head='**RAM ≤1000 BYN** — '+stamp+' · models: '+rows.length+' (onliner '+Object.keys(oMap).length+', zeon '+new Set(z.items.map(function(i){return art(i.name);})).size+')'+(prevBest?', changes: '+changed:' (start)');
 const tbl=[head,'','| # | Model | Price, BYN | Config | Stores | Shop | Rating | Δ | Link |','|---|---|---|---|---|---|---|---|---|'].concat(body);
@@ -166,7 +166,7 @@ if(rows.length){
   const both=rows.filter(function(r){return r.ref;}), zWin=both.filter(function(r){return r.best.site==='zeon';}).length;
   tbl.push('','Minimum: **'+money(rows[0].best.price)+' BYN** — '+rows[0].best.name.replace(/ГБ/g,'GB').replace(/МГц/g,'MHz')+' ('+store(rows[0].best.site)+')');
   tbl.push('Common models: '+both.length+' · cheaper at zeon.by: '+zWin+', at onliner.by: '+(both.length-zWin));
-    if(!z.ok)tbl.push('zeon excluded from comparison — data stale');
+    if(!z.ok)tbl.push('zeon excluded from RAM table while blocked');
   tbl.push('Shown: '+Math.min(10,rows.length)+' of '+rows.length);
 }
 if(d.ok&&d.min){
@@ -224,4 +224,4 @@ if(allDeals.length){
 }
 if(dealGone.length)tbl.push('','Gone: '+dealGone.slice(0,5).map(function(g){return deptNames[g.kind]+' '+g.item.n+' (was '+money(g.item.price)+')';}).join(' · '));
 for(const sec of [ssdSec,psuSec,caseSec,monSec]){ if(!sec.items&&sec.lines&&sec.lines[0])tbl.push(sec.lines[0]); }
-return {state:{o:o.items,z:z.items,etag:o.etag,best:nb,fails:0,dns:d.ok?{at:d.at,items:d.items,min:d.min}:st.dns,zblock:zblock,ssd:ssdState,psu:psuState,case:caseState,monitor:monitorState},send:{prompt:tbl.join('\n')}};
+return {state:{o:o.items,z:z.ok?z.items:[],etag:o.etag,best:nb,fails:0,dns:d.ok?{at:d.at,items:d.items,min:d.min}:st.dns,zblock:zblock,ssd:ssdState,psu:psuState,case:caseState,monitor:monitorState},send:{prompt:tbl.join('\n')}};
