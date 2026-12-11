@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -36,6 +38,8 @@ jobs:
           if git diff --cached --quiet; then
             echo "state unchanged"
           else
-            git commit -m "state $(date -u +%F %T) UTC"
-            git push
+            git commit -m "state $(date -u '+%F %T') UTC"
+            for i in 1 2 3; do
+              git pull --rebase -X theirs origin main && git push && break
+            done
           fi
