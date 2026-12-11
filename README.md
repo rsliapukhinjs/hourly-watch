@@ -31,6 +31,7 @@ GitHub's cron instead of an always-on host. Results land in Telegram hourly.
 
 One message per run: a short caption (RAM minimum, deals counts, biggest discount)
 with a `watch-YYYYMMDD-HHMM.md` attachment containing the full two-table report
+(model numbers after MHz stripped)
 (RAM cheapest-10, then combined Deals ≥30%) in the exact OpenCode format.
 Telegram chat itself can't render markdown tables, hence the attachment.
 
@@ -38,9 +39,10 @@ Telegram chat itself can't render markdown tables, hence the attachment.
 
 - GitHub cron at :00 often runs 5–15 min late and is occasionally dropped.
   State still compares correctly (Δ is vs. the last committed snapshot).
-- Runner IPs are datacenter IPs abroad: zeon's HosterGuard may challenge them.
-  If zeon fails, the RAM section falls back to the last zeon snapshot with a
-  warning line; onliner sections (incl. all discount departments) are unaffected.
+- Runner IPs are datacenter IPs abroad: zeon's HosterGuard typically challenges them.
+  While zeon is blocked (automatic 3-hour backoff probes), zeon items are excluded
+  from the RAM table entirely — RAM then reflects onliner vs DNS live prices only,
+  and the report flags it. Onliner sections (incl. all discount departments) are unaffected.
 - Each run commits `state.json` — one small commit per hour on the default branch.
 - Keep the repo private: the token lives in secrets either way, but state/logs
   reference your watch parameters.

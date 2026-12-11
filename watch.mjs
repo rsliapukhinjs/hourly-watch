@@ -28,16 +28,21 @@ const biggest = prompt.match(/Biggest discount: \*\*([^*]+)\*\* — ([^\n]+)/);
 
 const captionLines = [];
 captionLines.push('<b>Hourly watch</b>' + (timeM ? ' ' + esc(timeM[1]) : ''));
-if (ramMin) captionLines.push('RAM min: <b>' + esc(ramMin[1]) + '</b> — ' + esc(ramMin[2]));
+if (ramMin) captionLines.push('RAM min: <b>' + esc(ramMin[1]) + '</b> — ' + esc(stripModelNumbers(ramMin[2])));
 if (dealsLine) captionLines.push(esc(dealsLine[1].replace(/\*\*/g, '')));
-if (biggest) captionLines.push('Biggest discount: <b>' + esc(biggest[1]) + '</b> — ' + esc(biggest[2]));
+if (biggest) captionLines.push('Biggest discount: <b>' + esc(biggest[1]) + '</b> — ' + esc(stripModelNumbers(biggest[2])));
 captionLines.push('Full tables attached.');
 const caption = captionLines.join('\n').slice(0, 1000);
+
+function stripModelNumbers(text) {
+  return text.replace(/(\d+ MHz) [^|]*?(?= \|| \()/g, '$1');
+}
+const mdText = stripModelNumbers(prompt);
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
 if (!token || !chatId) {
-  console.log(prompt);
+  console.log(mdText);
   console.log('\n[no TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID set — printed instead of sending]');
   process.exit(0);
 }
@@ -45,7 +50,7 @@ if (!token || !chatId) {
 const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12);
 const fd = new FormData();
 fd.append('chat_id', chatId);
-fd.append('document', new Blob([prompt], { type: 'text/markdown' }), 'watch-' + stamp + '.md');
+fd.append('document', new Blob([mdText], { type: 'text/markdown' }), 'watch-' + stamp + '.md');
 fd.append('caption', caption);
 fd.append('parse_mode', 'HTML');
 const resp = await fetch('https://api.telegram.org/bot' + token + '/sendDocument', { method: 'POST', body: fd });
