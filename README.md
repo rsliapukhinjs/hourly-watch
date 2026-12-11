@@ -13,7 +13,7 @@ GitHub's cron instead of an always-on host. Results land in Telegram hourly.
   from the OpenCode host when logic changes; do not hand-edit casually.
 - `state.json` — snapshot state (Δ baselines, ETags, DNS cache). The workflow
   commits it back every run.
-- `.github/workflows/watch.yml` — hourly cron (`57 * * * *` UTC = :00 Europe/Minsk).
+- `.github/workflows/watch.yml` — hourly cron (`0 * * * *` UTC = :00 Europe/Minsk).
 
 ## Setup (one time)
 
