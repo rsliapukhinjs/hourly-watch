@@ -4,6 +4,7 @@ on:
   schedule:
     # GitHub cron is UTC. Europe/Minsk is UTC+3 (whole hours), so :30 UTC = :30 Minsk.
     # Off-peak minute on purpose: GitHub frequently delays/drops :00 slots.
+    # Repo is public: private+Free repos hit a GitHub bug where schedule events never fire.
     - cron: '30 * * * *'
   workflow_dispatch:
 
