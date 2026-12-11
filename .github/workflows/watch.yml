@@ -1,4 +1,4 @@
-﻿name: Hourly watch
+name: Hourly watch
 
 on:
   schedule:
