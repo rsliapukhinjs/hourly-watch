@@ -2,8 +2,9 @@ name: Hourly watch
 
 on:
   schedule:
-    # GitHub cron is UTC. Europe/Minsk is UTC+3 (whole hours), so :00 UTC = :00 Minsk.
-    - cron: '0 * * * *'
+    # GitHub cron is UTC. Europe/Minsk is UTC+3 (whole hours), so :03 UTC = :03 Minsk.
+    # Off-peak minute on purpose: GitHub frequently delays/drops :00 slots.
+    - cron: '3 * * * *'
   workflow_dispatch:
 
 permissions:
