@@ -1,11 +1,11 @@
 name: Hourly watch
 
 on:
-  schedule:
-    # GitHub cron is UTC. Europe/Minsk is UTC+3 (whole hours), so :00 UTC = :00 Minsk.
-    # Off-peak minute on purpose: GitHub frequently delays/drops :00 slots.
-    # Repo is public: private+Free repos hit a GitHub bug where schedule events never fire.
-    - cron: '0 * * * *'
+  # NOTE: GitHub's own `schedule` is not used. On this repo it never produced a
+  # single `schedule` event (private+Free bug, still present after going public).
+  # Hourly runs are triggered externally via the workflow_dispatch API instead —
+  # see SETUP-CRON.md. Keeping only workflow_dispatch avoids double messages if
+  # GitHub's scheduler ever starts working.
   workflow_dispatch:
 
 permissions:

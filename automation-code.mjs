@@ -73,8 +73,8 @@ async function discSection(kind, stS){
   const enUS=function(s){return s.replace(/золотой сертификат 80 Plus/gi,'Gold 80 Plus').replace(/платиновый сертификат 80 Plus/gi,'Platinum 80 Plus').replace(/титановый сертификат 80 Plus/gi,'Titanium 80 Plus').replace(/серебряный сертификат 80 Plus/gi,'Silver 80 Plus').replace(/бронзовый сертификат 80 Plus/gi,'Bronze 80 Plus').replace(/базовый сертификат 80 Plus/gi,'Basic 80 Plus').replace(/золотой сертификат/gi,'Gold').replace(/платиновый сертификат/gi,'Platinum').replace(/титановый сертификат/gi,'Titanium').replace(/серебряный сертификат/gi,'Silver').replace(/бронзовый сертификат/gi,'Bronze').replace(/базовый сертификат/gi,'Basic').replace(/полумодульный/g,'semi-modular').replace(/модульный/g,'modular').replace(/вентилятор/g,'fan').replace(/без fanов/g,'no fans').replace(/черный/g,'black').replace(/белый/g,'white').replace(/серый/g,'gray').replace(/синий/g,'blue').replace(/красный/g,'red').replace(/зеленый/g,'green').replace(/желтый/g,'yellow').replace(/фиолетовый/g,'purple').replace(/розовый/g,'pink').replace(/голубой/g,'light blue').replace(/ГБ/g,'GB').replace(/ТБ/g,'TB').replace(/Вт/g,'W').replace(/МГц/g,'MHz').replace(/МБайт\/с/g,'MB/s').replace(/яркость/g,'brightness').replace(/нит/g,'nits').replace(/глубина/g,'depth').replace(/бит/g,'bit').replace(/изогнутый/g,'curved').replace(/кривизна/g,'curvature').replace(/Гц/g,'Hz').replace(/В/g,'V').replace(/А/g,'A');};
   const url = kind==='ssd'
     ? 'https://catalog.onliner.by/sdapi/catalog.api/search/ssd?interface_ssd%5B0%5D=pcie40x4&interface_ssd%5B1%5D=pcie50x2&interface_ssd%5B2%5D=pcie5x4&volume_hdd%5Bfrom%5D=256gb&price%5Bto%5D=300&order=discount%3Adesc&limit=30&page=1'
-    : (kind==='psu' ? 'https://catalog.onliner.by/sdapi/catalog.api/search/powersupply?power_sup%5Bfrom%5D=650&80plus_conform%5B0%5D=golden&80plus_conform%5B1%5D=platinum&80plus_conform%5B2%5D=titanium&price%5Bto%5D=300&order=discount%3Adesc&limit=30&page=1' : (kind==='case' ? 'https://catalog.onliner.by/sdapi/catalog.api/search/chassis?formfactor%5B0%5D=atx&formfactor%5B1%5D=matx&material_window%5B0%5D=glass&price%5Bto%5D=200&fans_chassis=1&num_fun_chassis%5Bfrom%5D=2&order=discount%3Adesc&limit=30&page=1' : (kind==='monitor' ? 'https://catalog.onliner.by/sdapi/catalog.api/search/display?diagonal%5Bfrom%5D=270&diagonal%5Bto%5D=270&matrix_type_d%5B0%5D=ips&disp_refreshrate%5Bfrom%5D=100hz&price%5Bto%5D=600&order=discount%3Adesc&limit=30&page=1' : 'https://catalog.onliner.by/sdapi/catalog.api/search/dram?dramkit%5B0%5D=ddr5dimm&dramfeq%5Bfrom%5D=5200&volume_dram%5Bfrom%5D=16gb&dramkitt%5B0%5D=singlechannel&dramkitt%5B1%5D=dualchannel&price%5Bto%5D=1100&order=discount%3Adesc&limit=30&page=1')));
-  const title = kind==='ssd' ? '**SSD ≤300 BYN discount**' : (kind==='psu' ? '**PSU ≤300 BYN discount**' : (kind==='case' ? '**Case ≤200 BYN discount**' : (kind==='monitor' ? '**Monitor ≤600 BYN discount**' : '**RAM ≤1100 BYN discount**')));
+    : (kind==='psu' ? 'https://catalog.onliner.by/sdapi/catalog.api/search/powersupply?power_sup%5Bfrom%5D=650&80plus_conform%5B0%5D=golden&80plus_conform%5B1%5D=platinum&80plus_conform%5B2%5D=titanium&price%5Bto%5D=300&order=discount%3Adesc&limit=30&page=1' : (kind==='case' ? 'https://catalog.onliner.by/sdapi/catalog.api/search/chassis?formfactor%5B0%5D=atx&formfactor%5B1%5D=matx&material_window%5B0%5D=glass&price%5Bto%5D=200&fans_chassis=1&num_fun_chassis%5Bfrom%5D=2&order=discount%3Adesc&limit=30&page=1' : 'https://catalog.onliner.by/sdapi/catalog.api/search/display?diagonal%5Bfrom%5D=270&diagonal%5Bto%5D=270&matrix_type_d%5B0%5D=ips&disp_refreshrate%5Bfrom%5D=100hz&price%5Bto%5D=600&order=discount%3Adesc&limit=30&page=1'));
+  const title = kind==='ssd' ? '**SSD ≤300 BYN discount**' : (kind==='psu' ? '**PSU ≤300 BYN discount**' : (kind==='case' ? '**Case ≤200 BYN discount**' : '**Monitor ≤600 BYN discount**'));
   const prev = stS&&stS.prev?stS.prev:{items:[]};
   const hd={'Accept':'application/json','User-Agent':'price-tracker/1.0 (personal use)'};
   if(stS&&stS.etag)hd['If-None-Match']=stS.etag;
@@ -88,13 +88,13 @@ async function discSection(kind, stS){
     let j;
     try{j=await r.json();}catch(e){return {lines:[title+' — unavailable (parse)'],state:{prev:prev,etag:null}};}
     items=(j.products||[]).map(function(p){
-      let cfg=enUS((p.description_list||[]).slice(0,3).join(' · ')); if(kind==='ram'){const dd=p.description||''; const tot=parseFloat((dd.match(/^([\d.]+)\s*ГБ/)||[])[1]); const mods=+((dd.match(/(\d+)\s*модул/)||[])[1]||1); const fq=(dd.match(/частота\s*(\d+)/)||[])[1]; const cl=(dd.match(/CL\s*(\d+)/)||[])[1]; cfg=(mods===1?'1×'+tot:mods+'×'+(tot/mods))+' · '+(fq||'—')+(cl?' · CL'+cl:'');}
+      const cfg=enUS((p.description_list||[]).slice(0,3).join(' · '));
       return {id:String(p.id), n:enUS(p.manufacturer.name+' '+p.name), cfg:cfg, rgb:/RGB|ARGB|многоцветн/i.test(p.name+' '+(p.description_list||[]).join(' ')),
         price:+p.prices.price_min.amount, offers:p.prices.offers.count,
         disc:p.sale&&p.sale.discount?p.sale.discount:0,
         med:p.sale&&p.sale.min_prices_median?+p.sale.min_prices_median.amount:null,
         r:p.reviews.rating/10, rc:p.reviews.count, u:p.html_url};
-    }).filter(function(i){return i.disc>=30&&i.price>0&&i.price<=(kind==='monitor'?600:(kind==='case'?200:(kind==='ram'?1100:300)))&&!(kind==='case'&&i.rgb);});
+    }).filter(function(i){return i.disc>=30&&i.price>0&&i.price<=(kind==='monitor'?600:(kind==='case'?200:300))&&!(kind==='case'&&i.rgb);});
     etag=r.headers.get('etag');
   }
   const stamp=new Date(now).toLocaleString('ru-RU',{timeZone:'Europe/Minsk',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -125,7 +125,7 @@ async function discSection(kind, stS){
   return {lines:tbl,state:{prev:{items:items},etag:etag},items:items,kind:kind};
 }
 
-const st=state||{dns:null,zblock:null,o:null,z:null,etag:null,best:{"KS5600D5P11016G":843,"KS5200D5P11016G":894.78,"AGI560016UD238":897.72,"KS5600D5P12516G":891.5,"FL5600D5U4616G":869.6,"PSP516G560081H1":910,"FL16G2CPKH":892.2,"R5516G5600U1SU":863.3,"PSD516G560081":903.4,"NTBSD5P56SP16":927.4,"KVR56U46BS816":922.7,"CMK16GX5M1B5600C40":950,"M323R2GA3EB0CWMOL":950.4,"EX298029RUS":906.7,"AD5U560016GS":947.9,"AX5U5600C4616GSLABBK":962.84,"EX300352RUS":959.8,"BL9BWWA422":908.4,"TED516G5600C4601":975.16,"M323R2GA3EB0CWMOD":980.08,"CT16G56C46U5":931.1,"PSD516G56002":938.8,"KS6000D5P12516G":935.7,"PSD516G5600K":944.7,"PVV516G560C40K":986.3,"DGMAD55200016S":950.8,"KF560C40BBK216":999,"CP16G56C46U5":933,"DGMAD55600016S":965.1,"AX5U5600C4616GCNKRBK":971.8,"AH5U16G56C522NWAA1":978.4,"PVV516G56C36":986.4,"PVVR516G56C36":987.4,"KCP556US816":994.6},fails:0,ssd:{prev:{items:[{"id":"5041173","n":"Apacer AS2280Q4L 256GB AP256GAS2280Q4L","cfg":"256 GB · M.2 2280 · PCI Express 4.0 x4","rgb":false,"price":169.8,"offers":35,"disc":31,"med":246.32,"r":5,"rc":1,"u":"https://catalog.onliner.by/ssd/apacer/ap256gas2280q4l"}],etag:null}},psu:{prev:{items:[],etag:null}},case:{prev:{items:[],etag:null}},monitor:{prev:{items:[],etag:null}},ramDeals:{prev:{items:[{"id":"5138893","n":"Crucial Pro 16GB DDR5 5600 MHz CP16G56C46U5","cfg":"1×16 · 5600 · CL46","rgb":false,"price":1001.54,"offers":18,"disc":47,"med":1886.62,"r":0,"rc":0,"u":"https://catalog.onliner.by/dram/crucial/cp16g56c46u5"}],etag:null}}};
+const st=state||{dns:null,zblock:null,o:null,z:null,etag:null,best:{"KS5600D5P11016G":843,"KS5200D5P11016G":894.78,"AGI560016UD238":897.72,"KS5600D5P12516G":891.5,"FL5600D5U4616G":869.6,"PSP516G560081H1":910,"FL16G2CPKH":892.2,"R5516G5600U1SU":863.3,"PSD516G560081":903.4,"NTBSD5P56SP16":927.4,"KVR56U46BS816":922.7,"CMK16GX5M1B5600C40":950,"M323R2GA3EB0CWMOL":950.4,"EX298029RUS":906.7,"AD5U560016GS":947.9,"AX5U5600C4616GSLABBK":962.84,"EX300352RUS":959.8,"BL9BWWA422":908.4,"TED516G5600C4601":975.16,"M323R2GA3EB0CWMOD":980.08,"CT16G56C46U5":931.1,"PSD516G56002":938.8,"KS6000D5P12516G":935.7,"PSD516G5600K":944.7,"PVV516G560C40K":986.3,"DGMAD55200016S":950.8,"KF560C40BBK216":999,"CP16G56C46U5":933,"DGMAD55600016S":965.1,"AX5U5600C4616GCNKRBK":971.8,"AH5U16G56C522NWAA1":978.4,"PVV516G56C36":986.4,"PVVR516G56C36":987.4,"KCP556US816":994.6},fails:0,ssd:{prev:{items:[{"id":"5041173","n":"Apacer AS2280Q4L 256GB AP256GAS2280Q4L","cfg":"256 GB · M.2 2280 · PCI Express 4.0 x4","rgb":false,"price":169.8,"offers":35,"disc":31,"med":246.32,"r":5,"rc":1,"u":"https://catalog.onliner.by/ssd/apacer/ap256gas2280q4l"}],etag:null}},psu:{prev:{items:[],etag:null}},case:{prev:{items:[],etag:null}},monitor:{prev:{items:[],etag:null}}};
 const o=await getOnliner(st.o,st.etag);
 let z;
 if(!st.zblock||now>st.zblock){z=await getZeon(st.z);}
@@ -180,21 +180,19 @@ const nb={};for(const k of Object.keys(best))nb[k]=best[k].price;
 const ssdSec=await discSection('ssd',st.ssd);
 const psuSec=await discSection('psu',st.psu);
 const caseSec=await discSection('case',st.case);
-const ramSec=await discSection('ram',st.ramDeals);
 const monSec=await discSection('monitor',st.monitor);
 const ssdState=ssdSec.state;
 const psuState=psuSec.state;
 const caseState=caseSec.state;
 const monitorState=monSec.state;
-const ramDealsState=ramSec.state;
-const deptNames={ram:'RAM',ssd:'SSD',psu:'PSU',case:'Case',monitor:'Monitor'};
+const deptNames={ssd:'SSD',psu:'PSU',case:'Case',monitor:'Monitor'};
 const cntSec=function(sec){return sec.items?sec.items.length:0;};
 const allDeals=[];
-for(const sec of [ramSec,ssdSec,psuSec,caseSec,monSec]){ if(sec.items) for(const i of sec.items) allDeals.push({kind:sec.kind,item:i}); }
+for(const sec of [ssdSec,psuSec,caseSec,monSec]){ if(sec.items) for(const i of sec.items) allDeals.push({kind:sec.kind,item:i}); }
 allDeals.sort(function(a,b){return b.item.disc-a.item.disc||a.item.price-b.item.price;});
-const prevByKind={ssd:st.ssd&&st.ssd.prev?st.ssd.prev.items:[],psu:st.psu&&st.psu.prev?st.psu.prev.items:[],case:st.case&&st.case.prev?st.case.prev.items:[],monitor:st.monitor&&st.monitor.prev?st.monitor.prev.items:[],ram:st.ramDeals&&st.ramDeals.prev?st.ramDeals.prev.items:[]};
+const prevByKind={ssd:st.ssd&&st.ssd.prev?st.ssd.prev.items:[],psu:st.psu&&st.psu.prev?st.psu.prev.items:[],case:st.case&&st.case.prev?st.case.prev.items:[],monitor:st.monitor&&st.monitor.prev?st.monitor.prev.items:[]};
 const prevMaps={};
-for(const k of ['ram','ssd','psu','case','monitor']) prevMaps[k]=new Map((prevByKind[k]||[]).map(function(i){return [i.id,i];}));
+for(const k of ['ssd','psu','case','monitor']) prevMaps[k]=new Map((prevByKind[k]||[]).map(function(i){return [i.id,i];}));
 let dealChanged=0;
 const dealRows=allDeals.map(function(d,n){
   const i=d.item;
@@ -208,13 +206,13 @@ const dealRows=allDeals.map(function(d,n){
   return '| '+(n+1)+' | '+deptNames[d.kind]+' | '+i.n.replace(/\|/g,'/')+' | '+money(i.price)+' | −'+i.disc+'% | '+i.cfg+' | '+i.offers+' | onliner.by | '+rt+' | '+dd+' | [open]('+i.u+') |';
 });
 const dealGone=[];
-for(const k of ['ram','ssd','psu','case','monitor']){
+for(const k of ['ssd','psu','case','monitor']){
   const curIds=new Set(allDeals.filter(function(d){return d.kind===k;}).map(function(d){return d.item.id;}));
   for(const pi of (prevByKind[k]||[])){ if(!curIds.has(pi.id)) dealGone.push({kind:k,item:pi}); }
 }
 dealChanged+=dealGone.length;
 tbl.push('','---','');
-tbl.push('**Deals (RAM/SSD/PSU/Case/Monitor)** — '+stamp+' · models: '+allDeals.length+' (onliner: RAM '+cntSec(ramSec)+' · SSD '+cntSec(ssdSec)+' · PSU '+cntSec(psuSec)+' · Case '+cntSec(caseSec)+' · Monitor '+cntSec(monSec)+'), changes: '+dealChanged);
+tbl.push('**Deals (SSD/PSU/Case/Monitor)** — '+stamp+' · models: '+allDeals.length+' (onliner: SSD '+cntSec(ssdSec)+' · PSU '+cntSec(psuSec)+' · Case '+cntSec(caseSec)+' · Monitor '+cntSec(monSec)+'), changes: '+dealChanged);
 if(allDeals.length){
   tbl.push('','| # | Department | Model | Price, BYN | Discount | Config | Stores | Shop | Rating | Δ | Link |','|---|---|---|---|---|---|---|---|---|---|---|');
   tbl.push.apply(tbl,dealRows);
@@ -225,5 +223,5 @@ if(allDeals.length){
   tbl.push('Shown: '+allDeals.length+' of '+allDeals.length);
 }
 if(dealGone.length)tbl.push('','Gone: '+dealGone.slice(0,5).map(function(g){return deptNames[g.kind]+' '+g.item.n+' (was '+money(g.item.price)+')';}).join(' · '));
-for(const sec of [ramSec,ssdSec,psuSec,caseSec,monSec]){ if(!sec.items&&sec.lines&&sec.lines[0])tbl.push(sec.lines[0]); }
-return {state:{o:o.items,z:z.ok?z.items:[],etag:o.etag,best:nb,fails:0,dns:d.ok?{at:d.at,items:d.items,min:d.min}:st.dns,zblock:zblock,ssd:ssdState,psu:psuState,case:caseState,monitor:monitorState,ramDeals:ramDealsState},send:{prompt:tbl.join('\n')}};
+for(const sec of [ssdSec,psuSec,caseSec,monSec]){ if(!sec.items&&sec.lines&&sec.lines[0])tbl.push(sec.lines[0]); }
+return {state:{o:o.items,z:z.ok?z.items:[],etag:o.etag,best:nb,fails:0,dns:d.ok?{at:d.at,items:d.items,min:d.min}:st.dns,zblock:zblock,ssd:ssdState,psu:psuState,case:caseState,monitor:monitorState},send:{prompt:tbl.join('\n')}};
