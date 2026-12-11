@@ -1,11 +1,11 @@
-name: Hourly watch
+﻿name: Hourly watch
 
 on:
   schedule:
-    # GitHub cron is UTC. Europe/Minsk is UTC+3 (whole hours), so :30 UTC = :30 Minsk.
+    # GitHub cron is UTC. Europe/Minsk is UTC+3 (whole hours), so :00 UTC = :00 Minsk.
     # Off-peak minute on purpose: GitHub frequently delays/drops :00 slots.
     # Repo is public: private+Free repos hit a GitHub bug where schedule events never fire.
-    - cron: '30 * * * *'
+    - cron: '0 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -45,3 +45,4 @@ jobs:
               git pull --rebase -X theirs origin main && git push && break
             done
           fi
+
