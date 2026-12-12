@@ -1,4 +1,4 @@
-const st=state||{ssd:{prev:{items:[]},etag:null},psu:{prev:{items:[]},etag:null},case:{prev:{items:[]},etag:null},monitor:{prev:{items:[]},etag:null}};
+const st=state||{ssd:{prev:{items:[]},etag:null},psu:{prev:{items:[]},etag:null},case:{prev:{items:[]},etag:null},monitor:{prev:{items:[{"id":"3974109","n":"Machenike MK27QG170S2RU","cfg":"27\", 2560x1440, 16:9 · IPS, 170 Hz · brightness 400 nits","rgb":false,"price":600,"offers":21,"disc":28,"med":839,"r":0,"rc":0,"u":"https://catalog.onliner.by/display/machenike/mk27qg170s2ru"}]},etag:null}};
 const money=function(n){return n.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const enU=function(s){return s.replace(/золотой сертификат 80 Plus/gi,'Gold 80 Plus').replace(/платиновый сертификат 80 Plus/gi,'Platinum 80 Plus').replace(/титановый сертификат 80 Plus/gi,'Titanium 80 Plus').replace(/серебряный сертификат 80 Plus/gi,'Silver 80 Plus').replace(/бронзовый сертификат 80 Plus/gi,'Bronze 80 Plus').replace(/базовый сертификат 80 Plus/gi,'Basic 80 Plus').replace(/золотой сертификат/gi,'Gold').replace(/платиновый сертификат/gi,'Platinum').replace(/титановый сертификат/gi,'Titanium').replace(/серебряный сертификат/gi,'Silver').replace(/бронзовый сертификат/gi,'Bronze').replace(/базовый сертификат/gi,'Basic').replace(/полумодульный/g,'semi-modular').replace(/модульный/g,'modular').replace(/вентилятор/g,'fan').replace(/без fanов/g,'no fans').replace(/черный/g,'black').replace(/белый/g,'white').replace(/серый/g,'gray').replace(/синий/g,'blue').replace(/красный/g,'red').replace(/зеленый/g,'green').replace(/желтый/g,'yellow').replace(/фиолетовый/g,'purple').replace(/розовый/g,'pink').replace(/голубой/g,'light blue').replace(/БП отсутствует/g,'PSU not included').replace(/для плат/g,'for boards').replace(/яркость/g,'brightness').replace(/нит/g,'nits').replace(/глубина/g,'depth').replace(/бит/g,'bit').replace(/изогнутый/g,'curved').replace(/кривизна/g,'curvature').replace(/ГБ/g,'GB').replace(/ТБ/g,'TB').replace(/Вт/g,'W').replace(/МГц/g,'MHz').replace(/Гц/g,'Hz').replace(/МБайт\/с/g,'MB/s').replace(/В/g,'V').replace(/А/g,'A');};
 const rgbRe=/RGB|ARGB|многоцветн/i;
@@ -29,7 +29,7 @@ for(const kind of KINDS){
             disc:p.sale&&p.sale.discount?p.sale.discount:0,
             med:p.sale&&p.sale.min_prices_median?+p.sale.min_prices_median.amount:null,
             r:p.reviews.rating/10,rc:p.reviews.count,u:p.html_url};
-        }).filter(function(i){return i.disc>=30&&i.price>0&&i.price<=CAPS[kind]&&!(kind==='case'&&i.rgb);});
+        }).filter(function(i){return i.disc>=25&&i.price>0&&i.price<=CAPS[kind]&&!(kind==='case'&&i.rgb);});
         etag=r.headers.get('etag');ok=true;
       }
     }
@@ -62,7 +62,7 @@ for(const k of KINDS){
   for(const pi of (prevMaps[k]?Array.from(prevMaps[k].values()):[])){ if(!curIds.has(pi.id)) gone.push({kind:k,item:pi}); }
 }
 changed+=gone.length;
-const head='**Deals ≥30% (SSD/PSU/Case/Monitor)** — '+stamp+' · models: '+deals.length+' (onliner: SSD '+cnt('ssd')+' · PSU '+cnt('psu')+' · Case '+cnt('case')+' · Monitor '+cnt('monitor')+'), changes: '+changed;
+const head='**Deals ≥25% (SSD/PSU/Case/Monitor)** — '+stamp+' · models: '+deals.length+' (onliner: SSD '+cnt('ssd')+' · PSU '+cnt('psu')+' · Case '+cnt('case')+' · Monitor '+cnt('monitor')+'), changes: '+changed;
 const tbl=[head];
 if(deals.length){
   tbl.push('');
@@ -77,7 +77,7 @@ if(deals.length){
   tbl.push('Shown: '+deals.length+' of '+deals.length);
 }else{
   tbl.push('');
-  tbl.push('No deals meet the filters right now (≥30% discount, price caps: SSD 400 · PSU 400 · Case 200 · Monitor 600).');
+  tbl.push('No deals meet the filters right now (≥25% discount, price caps: SSD 400 · PSU 400 · Case 200 · Monitor 600).');
 }
 if(gone.length)tbl.push('','Gone: '+gone.slice(0,5).map(function(g){return NAMES[g.kind]+' '+g.item.n+' (was '+money(g.item.price)+')';}).join(' · '));
 if(notes.length)tbl.push('','⚠️ '+notes.join('; '));

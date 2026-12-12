@@ -26,7 +26,7 @@ onliner deals now.
 | Case | `/search/chassis` | ATX/micro-ATX · tempered glass · ≥2 included fans · no RGB/ARGB · ≤200 BYN |
 | Monitor | `/search/display` | 27″ · IPS · ≥100 Hz · ≤600 BYN |
 
-All sections: **discount ≥30%** (onliner's % vs median across shops), sorted by
+All sections: **discount ≥25%** (onliner's % vs median across shops), sorted by
 discount, **no row cap**.
 
 ## Triggering
