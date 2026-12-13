@@ -29,6 +29,11 @@ onliner deals now.
 All sections: **discount ≥50%** (onliner's % vs median across shops), sorted by
 discount, **no row cap**.
 
+## Delivery
+
+Messages are sent **only when at least one deal meets the filters**. Empty runs are
+silent — state still updates, so Δ and `Gone` tracking stay correct.
+
 ## Triggering
 
 GitHub's own `schedule` never fired for this repo (known private-repo/Free bug),
