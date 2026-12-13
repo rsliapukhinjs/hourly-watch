@@ -62,6 +62,7 @@ for(const k of KINDS){
   for(const pi of (prevMaps[k]?Array.from(prevMaps[k].values()):[])){ if(!curIds.has(pi.id)) gone.push({kind:k,item:pi}); }
 }
 changed+=gone.length;
+if(!deals.length) return {state:newStates};
 const head='**Deals ≥50% (SSD/PSU/Case/Monitor)** — '+stamp+' · models: '+deals.length+' (onliner: SSD '+cnt('ssd')+' · PSU '+cnt('psu')+' · Case '+cnt('case')+' · Monitor '+cnt('monitor')+'), changes: '+changed;
 const tbl=[head];
 if(deals.length){
