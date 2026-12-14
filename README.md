@@ -29,23 +29,26 @@ Sorted by discount (tie-break: lower price), no row cap, one combined table.
 
 ## RAM section
 
-Independent of the ≥50% hardware rule — RAM has its own two rules:
+Price tracking, not discount tracking — same mechanism as a price alert:
 
-| Part | Rule | Alert trigger |
+| Part | What is tracked | Alert trigger |
 |---|---|---|
-| 16 GB DDR5 stick | cheapest in-stock single stick (≥5200 MHz), tracked against price history in `state.json` | **new 30-day low** |
-| 32 GB DDR5 kit (2×16) | ranked by onliner discount | first appearance, bigger discount, or lower price |
+| 16 GB DDR5 stick | cheapest in-stock single stick | **new 30-day low** |
+| 32 GB DDR5 (1×32 **or** 2×16) | cheapest in-stock kit of either layout | **new 30-day low** |
 
-RAM alerts are edge-triggered: a kit that simply stays at −29% does not re-notify
-every hour. The 16 GB low is stored as `ram.hist` (day → price, last 30 days), so
-the first run is a silent baseline and later dips produce the 🔥 line.
+Both use the server-side `volume_dram[from/to]` filter (one request each) and
+require **≥5200 MHz**; slower 4800 MHz kits are listed only as an "excluded"
+footnote. History lives in `state.json` as `ram.hist` / `ram.hist32`
+(day → price, 30-day window), so the first run is a silent baseline and any
+later dip produces the 🔥 line with the previous low.
+
+RAM alerts are edge-triggered: a price that merely stays flat never re-notifies.
 
 ## Delivery
 
 A message is sent **only when at least one trigger fires** — a hardware deal at
-≥50%, a new 30-day low on 16 GB RAM, or a new/improved 32 GB RAM discount.
-Otherwise the run is silent; state still updates, so Δ and `Gone` tracking stay
-correct.
+≥50%, a new 30-day low on the cheapest 16 GB or 32 GB RAM. Otherwise the run is
+silent; state still updates, so Δ and `Gone` tracking stay correct.
 
 ## Triggering
 

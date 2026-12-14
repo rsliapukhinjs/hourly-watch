@@ -33,7 +33,10 @@ captionLines.push('Full table attached.');
 const caption = captionLines.join('\n').slice(0, 1000);
 
 function stripModelNumbers(text) {
-  return text.replace(/(\d+ MHz) [^|]*?(?= \|| \()/g, '$1');
+  // only inside table rows: drop the part-number that follows the speed, keep prose intact
+  return text.split('\n').map((line) =>
+    line.startsWith('|') ? line.replace(/(\d+ MHz) [^|]*?(?= \|)/g, '$1') : line
+  ).join('\n');
 }
 const mdText = stripModelNumbers(prompt);
 
