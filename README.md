@@ -1,10 +1,8 @@
 # Deals watch — GitHub Actions + Telegram
 
-Hourly watch for **onliner.by discounts ≥30%** across four departments:
-**SSD · PSU · Case · Monitor**. Results land in Telegram every hour.
-
-RAM and the zeon.by / dns-shop.by sources were removed — this repo only tracks
-onliner deals now.
+Hourly watch on **onliner.by**: hardware discounts ≥50% across four departments
+(**SSD · PSU · Case · Monitor**), plus a **RAM section** (cheapest 16 GB sticks,
+32 GB kits on discount). Results land in Telegram, and only when something fires.
 
 ## Files
 
@@ -13,26 +11,41 @@ onliner deals now.
   attachment with the full table).
 - `automation-code.mjs` — the job code (Code Mode fragment: globals
   `state`/`now`/`fetch`, returns `{state, send:{prompt}}`).
-- `state.json` — Δ baselines per department + ETags. The workflow commits it back.
+- `state.json` — Δ baselines per department, ETags, RAM price history. The
+  workflow commits it back after every run.
 - `.github/workflows/watch.yml` — **dispatch-only** (see `SETUP-CRON.md`).
 - `SETUP-CRON.md` — external hourly trigger (cron-job.org → dispatch API).
 
-## Filters
+## Hardware filters (discount ≥50%, onliner's % vs median across shops)
 
-| Department | Endpoint | Filters |
+| Department | Endpoint | Filters | Price cap |
+|---|---|---|---|
+| SSD | `/search/ssd` | ≥512 GB · NVMe PCIe 4.0 x4 / 5.0 | ≤400 BYN |
+| PSU | `/search/powersupply` | ≥750 W · 80 PLUS Gold / Platinum / Titanium | ≤400 BYN |
+| Case | `/search/chassis` | ATX/micro-ATX · tempered glass · ≥2 included fans · no RGB/ARGB | ≤200 BYN |
+| Monitor | `/search/display` | 27″ exactly · IPS · ≥100 Hz | ≤600 BYN |
+
+Sorted by discount (tie-break: lower price), no row cap, one combined table.
+
+## RAM section
+
+Independent of the ≥50% hardware rule — RAM has its own two rules:
+
+| Part | Rule | Alert trigger |
 |---|---|---|
-| SSD | `/search/ssd` | ≥512 GB · NVMe PCIe 4.0/5.0 · ≤300 BYN |
-| PSU | `/search/powersupply` | ≥650 W · 80 PLUS Gold or better · ≤300 BYN |
-| Case | `/search/chassis` | ATX/micro-ATX · tempered glass · ≥2 included fans · no RGB/ARGB · ≤200 BYN |
-| Monitor | `/search/display` | 27″ · IPS · ≥100 Hz · ≤600 BYN |
+| 16 GB DDR5 stick | cheapest in-stock single stick (≥5200 MHz), tracked against price history in `state.json` | **new 30-day low** |
+| 32 GB DDR5 kit (2×16) | ranked by onliner discount | first appearance, bigger discount, or lower price |
 
-All sections: **discount ≥50%** (onliner's % vs median across shops), sorted by
-discount, **no row cap**.
+RAM alerts are edge-triggered: a kit that simply stays at −29% does not re-notify
+every hour. The 16 GB low is stored as `ram.hist` (day → price, last 30 days), so
+the first run is a silent baseline and later dips produce the 🔥 line.
 
 ## Delivery
 
-Messages are sent **only when at least one deal meets the filters**. Empty runs are
-silent — state still updates, so Δ and `Gone` tracking stay correct.
+A message is sent **only when at least one trigger fires** — a hardware deal at
+≥50%, a new 30-day low on 16 GB RAM, or a new/improved 32 GB RAM discount.
+Otherwise the run is silent; state still updates, so Δ and `Gone` tracking stay
+correct.
 
 ## Triggering
 
