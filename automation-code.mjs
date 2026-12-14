@@ -87,14 +87,16 @@ const min32=c32&&c32.length?c32[0]:null;
 
 const lowTrack=function(prevHist,min){
   const kept=(Array.isArray(prevHist)?prevHist:[]).filter(function(h){return h&&h.d&&h.d>=cutoff;}).map(function(h){return {d:h.d,p:+h.p};});
-  const prior=kept.filter(function(h){return h.d!==today;});
+  const priorDays=kept.filter(function(h){return h.d!==today;});
+  const todayPrev=kept.filter(function(h){return h.d===today;}).reduce(function(a,h){return a<h.p?a:h.p;},Infinity);
   let isNew=false,priorMin=null;
-  if(min&&prior.length){
-    priorMin=prior.reduce(function(a,h){return h.p<a?h.p:a;},Infinity);
+  if(min&&priorDays.length){
+    priorMin=priorDays.reduce(function(a,h){return h.p<a?h.p:a;},Infinity);
     if(isFinite(priorMin)&&min.price<priorMin-0.005)isNew=true;
   }
-  const hist=prior.slice(-61);
-  if(min)hist.push({d:today,p:min.price});
+  const hist=priorDays.slice(-61);
+  const todayMin=min?Math.min(min.price,todayPrev):(isFinite(todayPrev)?todayPrev:null);
+  if(todayMin!=null)hist.push({d:today,p:todayMin});
   return {hist:hist,isNew:isNew,priorMin:priorMin};
 };
 const t16=lowTrack(st.ram&&st.ram.hist,min16);
