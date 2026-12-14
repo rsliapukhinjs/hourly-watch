@@ -29,7 +29,7 @@ for(const kind of KINDS){
             disc:p.sale&&p.sale.discount?p.sale.discount:0,
             med:p.sale&&p.sale.min_prices_median?+p.sale.min_prices_median.amount:null,
             r:p.reviews.rating/10,rc:p.reviews.count,u:p.html_url};
-        }).filter(function(i){return i.disc>=50&&i.price>0&&i.price<=CAPS[kind]&&!(kind==='case'&&i.rgb);});
+        }).filter(function(i){return i.disc>=30&&i.price>0&&i.price<=CAPS[kind]&&!(kind==='case'&&i.rgb);});
         etag=r.headers.get('etag');ok=true;
       }
     }
@@ -147,7 +147,7 @@ if(!deals.length&&!ramAlert) return {state:newStates};
 
 const out=[];
 if(deals.length){
-  out.push('**Deals ≥50% (SSD/PSU/Case/Monitor)** — '+stamp+' · models: '+deals.length+' (onliner: SSD '+cnt('ssd')+' · PSU '+cnt('psu')+' · Case '+cnt('case')+' · Monitor '+cnt('monitor')+'), changes: '+changed);
+  out.push('**Deals ≥30% (SSD/PSU/Case/Monitor)** — '+stamp+' · models: '+deals.length+' (onliner: SSD '+cnt('ssd')+' · PSU '+cnt('psu')+' · Case '+cnt('case')+' · Monitor '+cnt('monitor')+'), changes: '+changed);
   out.push('');
   out.push('| # | Department | Model | Price, BYN | Discount | Config | Stores | Shop | Rating | Δ | Link |');
   out.push('|---|---|---|---|---|---|---|---|---|---|---|');
@@ -160,7 +160,7 @@ if(deals.length){
   out.push('Shown: '+deals.length+' of '+deals.length);
   if(gone.length)out.push('','Gone: '+gone.slice(0,5).map(function(g){return NAMES[g.kind]+' '+g.item.n+' (was '+money(g.item.price)+')';}).join(' · '));
 }else{
-  out.push('**Hardware deals ≥50%** — '+stamp+' · nothing at the threshold (price caps: SSD 400 · PSU 400 · Case 200 · Monitor 600)');
+  out.push('**Hardware deals ≥30%** — '+stamp+' · nothing at the threshold (price caps: SSD 400 · PSU 400 · Case 200 · Monitor 600)');
   if(gone.length)out.push('','Gone: '+gone.slice(0,5).map(function(g){return NAMES[g.kind]+' '+g.item.n+' (was '+money(g.item.price)+')';}).join(' · '));
 }
 

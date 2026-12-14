@@ -1,6 +1,6 @@
 # Deals watch — GitHub Actions + Telegram
 
-Hourly watch on **onliner.by**: hardware discounts ≥50% across four departments
+Hourly watch on **onliner.by**: hardware discounts ≥30% across four departments
 (**SSD · PSU · Case · Monitor**), plus a **RAM section** (cheapest 16 GB sticks,
 32 GB kits on discount). Results land in Telegram, and only when something fires.
 
@@ -16,7 +16,7 @@ Hourly watch on **onliner.by**: hardware discounts ≥50% across four department
 - `.github/workflows/watch.yml` — **dispatch-only** (see `SETUP-CRON.md`).
 - `SETUP-CRON.md` — external hourly trigger (cron-job.org → dispatch API).
 
-## Hardware filters (discount ≥50%, onliner's % vs median across shops)
+## Hardware filters (discount ≥30%, onliner's % vs median across shops)
 
 | Department | Endpoint | Filters | Price cap |
 |---|---|---|---|
@@ -47,7 +47,7 @@ RAM alerts are edge-triggered: a price that merely stays flat never re-notifies.
 ## Delivery
 
 A message is sent **only when at least one trigger fires** — a hardware deal at
-≥50%, a new 30-day low on the cheapest 16 GB or 32 GB RAM. Otherwise the run is
+≥30%, a new 30-day low on the cheapest 16 GB or 32 GB RAM. Otherwise the run is
 silent; state still updates, so Δ and `Gone` tracking stay correct.
 
 ## Triggering
