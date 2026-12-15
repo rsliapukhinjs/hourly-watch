@@ -46,9 +46,17 @@ RAM alerts are edge-triggered: a price that merely stays flat never re-notifies.
 
 ## Delivery
 
-A message is sent **only when at least one trigger fires** — a hardware deal at
-≥30%, a new 30-day low on the cheapest 16 GB or 32 GB RAM. Otherwise the run is
-silent; state still updates, so Δ and `Gone` tracking stay correct.
+A message is sent **only when at least one trigger fires**:
+
+- **New hardware deal** at ≥30%. Each deal is announced **once** — it is recorded in
+  `state.json` (`sent`: id → best notified discount + price) and is not repeated
+  every hour. It re-notifies only if its **discount grows** or its **price drops**;
+  if it disappears and later returns, it counts as new again. The table lists only
+  the new/changed deals, not the ones already announced.
+- **New 30-day low** on the cheapest 16 GB or 32 GB RAM.
+
+Otherwise the run is silent; state still updates, so Δ and `Gone` tracking stay
+correct.
 
 ## Triggering
 

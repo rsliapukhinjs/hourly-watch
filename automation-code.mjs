@@ -111,8 +111,19 @@ for(const k of KINDS){
   const pis=(st[k]&&st[k].prev&&Array.isArray(st[k].prev.items))?st[k].prev.items:[];
   prevMaps[k]=new Map(pis.map(function(i){return [i.id,i];}));
 }
+// notify each deal once; re-notify only if its discount grows or price drops
+const sentPrev=(st.sent&&typeof st.sent==='object')?st.sent:{};
+const sentNow={};
+const freshDeals=deals.filter(function(d){
+  const i=d.item,s=sentPrev[i.id];
+  const isFresh=!s||i.disc>s.d+0.001||i.price<s.p-0.005;
+  if(isFresh)sentNow[i.id]={d:s?Math.max(s.d,i.disc):i.disc,p:s?Math.min(s.p,i.price):i.price};
+  else sentNow[i.id]={d:s.d,p:s.p};
+  return isFresh;
+});
+newStates.sent=sentNow;
 let changed=0;
-const rows=deals.map(function(d,n){
+const rows=freshDeals.map(function(d,n){
   const i=d.item,pm=prevMaps[d.kind],o=pm.size?pm.get(i.id):undefined;
   let dd='—';
   if(pm.size&&!o){dd='**new**';changed++;}
@@ -145,24 +156,25 @@ const ramLine=function(label,list,t,okall){
 };
 
 const ramAlert=t16.isNew||t32.isNew;
-if(!deals.length&&!ramAlert) return {state:newStates};
+if(!freshDeals.length&&!ramAlert) return {state:newStates};
 
 const out=[];
-if(deals.length){
-  out.push('**Deals ≥30% (SSD/PSU/Case/Monitor)** — '+stamp+' · models: '+deals.length+' (onliner: SSD '+cnt('ssd')+' · PSU '+cnt('psu')+' · Case '+cnt('case')+' · Monitor '+cnt('monitor')+'), changes: '+changed);
+if(freshDeals.length){
+  out.push('**Deals ≥30% (SSD/PSU/Case/Monitor)** — '+stamp+' · new: '+freshDeals.length+' of '+deals.length+' active (onliner: SSD '+cnt('ssd')+' · PSU '+cnt('psu')+' · Case '+cnt('case')+' · Monitor '+cnt('monitor')+')');
   out.push('');
   out.push('| # | Department | Model | Price, BYN | Discount | Config | Stores | Shop | Rating | Δ | Link |');
   out.push('|---|---|---|---|---|---|---|---|---|---|---|');
   out.push.apply(out,rows);
-  let mn=deals[0].item,mnk=deals[0].kind;
-  for(const d of deals){ if(d.item.price<mn.price){mn=d.item;mnk=d.kind;} }
+  let mn=freshDeals[0].item,mnk=freshDeals[0].kind;
+  for(const d of freshDeals){ if(d.item.price<mn.price){mn=d.item;mnk=d.kind;} }
   out.push('');
   out.push('Minimum price: **'+money(mn.price)+' BYN** — '+NAMES[mnk]+' '+mn.n+' (onliner.by)');
-  out.push('Biggest discount: **−'+deals[0].item.disc+'%** — '+NAMES[deals[0].kind]+' '+deals[0].item.n+', '+money(deals[0].item.price)+' BYN'+(deals[0].item.med?' (median '+money(deals[0].item.med)+' BYN)':''));
-  out.push('Shown: '+deals.length+' of '+deals.length);
+  out.push('Biggest discount: **−'+freshDeals[0].item.disc+'%** — '+NAMES[freshDeals[0].kind]+' '+freshDeals[0].item.n+', '+money(freshDeals[0].item.price)+' BYN'+(freshDeals[0].item.med?' (median '+money(freshDeals[0].item.med)+' BYN)':''));
+  out.push('Shown: '+freshDeals.length+' new of '+deals.length+' active');
   if(gone.length)out.push('','Gone: '+gone.slice(0,5).map(function(g){return NAMES[g.kind]+' '+g.item.n+' (was '+money(g.item.price)+')';}).join(' · '));
 }else{
-  out.push('**Hardware deals ≥30%** — '+stamp+' · nothing at the threshold (price caps: SSD 400 · PSU 400 · Case 200 · Monitor 600)');
+  if(deals.length)out.push('**Hardware deals ≥30%** — '+stamp+' · no new deals ('+deals.length+' still active · SSD '+cnt('ssd')+' · PSU '+cnt('psu')+' · Case '+cnt('case')+' · Monitor '+cnt('monitor')+')');
+  else out.push('**Hardware deals ≥30%** — '+stamp+' · nothing at the threshold (price caps: SSD 400 · PSU 400 · Case 200 · Monitor 600)');
   if(gone.length)out.push('','Gone: '+gone.slice(0,5).map(function(g){return NAMES[g.kind]+' '+g.item.n+' (was '+money(g.item.price)+')';}).join(' · '));
 }
 
