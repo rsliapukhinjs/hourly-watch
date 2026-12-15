@@ -21,15 +21,16 @@ if (!prompt) {
 }
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const plain = (s) => s.replace(/\*\*/g, '');
 const timeM = prompt.match(/(\d{2}\.\d{2}, \d{2}:\d{2})/);
-const dealsLine = prompt.match(/\*\*Deals[^*]*\*\* — ([^\n]+)/);
-const biggest = prompt.match(/Biggest discount: \*\*([^*]+)\*\* — ([^\n]+)/);
+const hwM = prompt.match(/^\*\*Hardware summary:\*\*\s*(.+)$/m);
+const ramM = prompt.match(/^\*\*RAM summary:\*\*\s*(.+)$/m);
 
 const captionLines = [];
 captionLines.push('<b>Deals watch</b>' + (timeM ? ' ' + esc(timeM[1]) : ''));
-if (dealsLine) captionLines.push(esc(dealsLine[1].replace(/\*\*/g, '')));
-if (biggest) captionLines.push('Biggest discount: <b>' + esc(biggest[1]) + '</b> — ' + esc(biggest[2]));
-captionLines.push('Full table attached.');
+if (hwM) captionLines.push('Hardware: ' + esc(plain(hwM[1])));
+if (ramM) captionLines.push('RAM: ' + esc(plain(ramM[1])));
+captionLines.push('Full report attached.');
 const caption = captionLines.join('\n').slice(0, 1000);
 
 function stripModelNumbers(text) {

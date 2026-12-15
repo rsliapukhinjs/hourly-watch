@@ -1,15 +1,14 @@
 # Deals watch — GitHub Actions + Telegram
 
-Hourly watch: hardware discounts ≥30% across four departments (**SSD · PSU ·
-Case · Monitor**) from **onliner.by**, plus a **RAM section** that tracks the
-cheapest 16 GB and 32 GB DDR5 across **onliner.by, zeon.by and dns-shop.by**.
-Results land in Telegram, and only when something fires.
+Hourly watch on **onliner.by**: hardware discounts ≥30% across four departments
+(**SSD · PSU · Case · Monitor**), plus a **RAM section** that tracks the cheapest
+16 GB and 32 GB DDR5. Results land in Telegram, and only when something fires.
 
 ## Files
 
 - `watch.mjs` — runner: executes `automation-code.mjs` against `state.json`,
   writes the new state back, sends the report to Telegram (caption + `watch-*.md`
-  attachment with the full table).
+  attachment with the full structured report).
 - `automation-code.mjs` — the job code (Code Mode fragment: globals
   `state`/`now`/`fetch`, returns `{state, send:{prompt}}`).
 - `state.json` — Δ baselines per department, ETags, RAM price history. The
@@ -26,37 +25,43 @@ Results land in Telegram, and only when something fires.
 | Case | `/search/chassis` | ATX/micro-ATX · tempered glass · ≥2 included fans · no RGB/ARGB | ≤200 BYN |
 | Monitor | `/search/display` | 27″ exactly · IPS · ≥100 Hz | ≤600 BYN |
 
-Sorted by discount (tie-break: lower price), no row cap, one combined table.
+Sorted by discount (tie-break: lower price), no row cap. Each department gets its
+own section and table in the report.
+
+## Report format (`watch-*.md`)
+
+- Title + timestamp, source/filter line, hardware summary and RAM summary.
+- One `## <Department>` section per department (`SSD`, `PSU`, `Case`, `Monitor`),
+  with its filter note, a table (`Model | Price, BYN | Discount | Config | Stores |
+  Rating | Δ | Link`), and a footer (minimum price, biggest discount, active and
+  new/changed counts). Empty departments say `No qualifying deals right now.`
+- `Gone:` line inside a department when a previously listed item drops out.
+- `## RAM` section with a table (`Capacity | Cheapest, BYN | Model | Layout |
+  Stores | Rating | 30-day low | Link`) for 16 GB and 32 GB, plus an `Excluded`
+  footnote for slower-than-5200 kits that are cheaper than the best qualifying one.
+- `## Notes` section only when a feed was unavailable.
+
+Tables show the current active deals; `Δ` marks `new`, ↓/↑ price change, or `—`
+relative to the previous run. The Telegram caption is generated from the
+`**Hardware summary:**` and `**RAM summary:**` lines.
 
 ## RAM section
 
-Price tracking, not discount tracking — same mechanism as a price alert:
+Price tracking, not discount tracking — same mechanism as a price alert. Source:
+**onliner.by** `catalog.onliner.by` search API (`volume_dram[from/to]` 16gb /
+32gb, DDR5 DIMM, ≥5200 MHz):
 
 | Part | What is tracked | Alert trigger |
 |---|---|---|
-| 16 GB DDR5 stick | cheapest in-stock **1×16** at ≥5200 MHz across all three shops | **new 30-day low** |
-| 32 GB DDR5 (**1×32 or 2×16**) | cheapest in-stock kit of either layout at ≥5200 MHz across all three shops | **new 30-day low** |
-
-Sources (all fetched each run, same filter — DDR5 DIMM, ≥5200 MHz):
-
-- **onliner.by** — `catalog.onliner.by` search API, `volume_dram[from/to]` 16gb / 32gb
-- **zeon.by** — category HTML (cp1251), `fp[3407]=ddr5 dimm` + `fp[3406]=16|32`.
-  From datacenter IPs (GitHub runners) zeon serves a small JS challenge that sets
-  `hg-client-security` + `hg-security` cookies; the fetcher reads both from the
-  challenge response and replays the request with them (same cookie is reused for
-  the second query in the run).
-- **dns-shop.by** — `DDR5` category HTML, `group=avail`, all result pages; layout and
-  speed are read from the product spec bracket (`[16 ГБ x 2 шт, 5600 МГц, CL46]`)
+| 16 GB DDR5 stick | cheapest in-stock **1×16** | **new 30-day low** |
+| 32 GB DDR5 (**1×32 or 2×16**) | cheapest in-stock kit of either layout | **new 30-day low** |
 
 Slower 4800 MHz kits are never counted, only noted as an "excluded" footnote when
 one is cheaper than the qualifying best. History lives in `state.json` as
-`ram.hist` / `ram.hist32` (day → overall lowest price, 30-day window). The first
-run is a silent baseline; any dip below the prior 30-day low produces the 🔥 line
-with the previous low. The baseline includes earlier readings from the same day,
-so a price that stays at its new low does not re-alert every hour.
-
-The RAM message also lists the cheapest qualifying offer at each of the other
-shops, plus store/model/layout for the winner.
+`ram.hist` / `ram.hist32` (day → lowest price, 30-day window). The first run is a
+silent baseline; any dip below the prior 30-day low produces the 🔥 line with the
+previous low. The baseline includes earlier readings from the same day, so a
+price that stays at its new low does not re-alert every hour.
 
 ## Delivery
 
@@ -65,8 +70,7 @@ A message is sent **only when at least one trigger fires**:
 - **New hardware deal** at ≥30%. Each deal is announced **once** — it is recorded in
   `state.json` (`sent`: id → best notified discount + price) and is not repeated
   every hour. It re-notifies only if its **discount grows** or its **price drops**;
-  if it disappears and later returns, it counts as new again. The table lists only
-  the new/changed deals, not the ones already announced.
+  if it disappears and later returns, it counts as new again.
 - **New 30-day low** on the cheapest 16 GB or 32 GB RAM.
 
 Otherwise the run is silent; state still updates, so Δ and `Gone` tracking stay
