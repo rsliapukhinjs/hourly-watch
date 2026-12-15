@@ -2,7 +2,8 @@
 
 Hourly watch on **onliner.by**: hardware discounts ≥30% across four departments
 (**SSD · PSU · Case · Monitor**), plus a **RAM section** that tracks the cheapest
-16 GB and 32 GB DDR5. Results land in Telegram, and only when something fires.
+16 GB and 32 GB DDR5 and reports discounted RAM (≥30%). Results land in Telegram,
+and only when something fires.
 
 ## Files
 
@@ -36,9 +37,12 @@ own section and table in the report.
   Rating | Δ | Link`), and a footer (minimum price, biggest discount, active and
   new/changed counts). Empty departments say `No qualifying deals right now.`
 - `Gone:` line inside a department when a previously listed item drops out.
-- `## RAM` section with a table (`Capacity | Cheapest, BYN | Model | Layout |
-  Stores | Rating | 30-day low | Link`) for 16 GB and 32 GB, plus an `Excluded`
-  footnote for slower-than-5200 kits that are cheaper than the best qualifying one.
+- `## RAM` section with:
+  - a price table (`Capacity | Cheapest, BYN | Model | Layout | Stores | Rating |
+    30-day low | Link`) for 16 GB and 32 GB, plus an `Excluded` footnote for
+    slower-than-5200 kits that are cheaper than the best qualifying one;
+  - a `### Discounted RAM ≥30%` table (`Model | Price, BYN | Discount | Config |
+    Stores | Rating | Δ | Link`) with biggest-discount footer.
 - `## Notes` section only when a feed was unavailable.
 
 Tables show the current active deals; `Δ` marks `new`, ↓/↑ price change, or `—`
@@ -47,21 +51,25 @@ relative to the previous run. The Telegram caption is generated from the
 
 ## RAM section
 
-Price tracking, not discount tracking — same mechanism as a price alert. Source:
-**onliner.by** `catalog.onliner.by` search API (`volume_dram[from/to]` 16gb /
-32gb, DDR5 DIMM, ≥5200 MHz):
+Two things, both on **onliner.by** `catalog.onliner.by` search API, DDR5 DIMM,
+≥5200 MHz, 16 GB = **1×16**, 32 GB = **1×32 or 2×16**:
+
+**Price tracking** (same mechanism as a price alert):
 
 | Part | What is tracked | Alert trigger |
 |---|---|---|
 | 16 GB DDR5 stick | cheapest in-stock **1×16** | **new 30-day low** |
 | 32 GB DDR5 (**1×32 or 2×16**) | cheapest in-stock kit of either layout | **new 30-day low** |
 
-Slower 4800 MHz kits are never counted, only noted as an "excluded" footnote when
-one is cheaper than the qualifying best. History lives in `state.json` as
-`ram.hist` / `ram.hist32` (day → lowest price, 30-day window). The first run is a
-silent baseline; any dip below the prior 30-day low produces the 🔥 line with the
-previous low. The baseline includes earlier readings from the same day, so a
-price that stays at its new low does not re-alert every hour.
+**RAM discounts**: separate discount-sorted API queries for 16gb / 32gb volumes,
+filtered to **≥30%** discount (onliner's % vs median across shops). No price cap —
+the 16/32 GB scope is the cap. Each qualifying discount deal is announced **once**
+via the same `sent` map as hardware deals (re-notifies only if discount grows or
+price drops). Slower 4800 MHz kits are never counted, only noted as an "excluded"
+footnote when one is cheaper than the qualifying best. History lives in `state.json`
+as `ram.hist` / `ram.hist32` (day → lowest price, 30-day window); the baseline
+includes earlier readings from the same day, so a price that stays at its new low
+does not re-alert every hour.
 
 ## Delivery
 
@@ -71,6 +79,7 @@ A message is sent **only when at least one trigger fires**:
   `state.json` (`sent`: id → best notified discount + price) and is not repeated
   every hour. It re-notifies only if its **discount grows** or its **price drops**;
   if it disappears and later returns, it counts as new again.
+- **New/changed RAM discount deal** at ≥30% (same once-per-deal rule).
 - **New 30-day low** on the cheapest 16 GB or 32 GB RAM.
 
 Otherwise the run is silent; state still updates, so Δ and `Gone` tracking stay
