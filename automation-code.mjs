@@ -78,15 +78,37 @@ const rawO32=await ramFeed('volume_dram%5Bfrom%5D=32gb&volume_dram%5Bto%5D=32gb'
 const oList16=rawO16?rawO16.map(parseOnliner).filter(Boolean):null;
 const oList32=rawO32?rawO32.map(parseOnliner).filter(Boolean):null;
 
-// --- zeon.by (cp1251 HTML, filter by volume) ---
+// --- zeon.by (cp1251 HTML, filter by volume; solves hg-client-security JS challenge cookie) ---
+let zeonCookie='';
+const zeonGet=async function(url){
+  const hd={'User-Agent':'price-tracker/1.0 (personal use)','Accept':'text/html,application/xhtml+xml','Accept-Language':'ru-BY,ru;q=0.9'};
+  const ask=async function(){
+    const h=zeonCookie?Object.assign({},hd,{Cookie:zeonCookie}):hd;
+    const r=await fetch(url,{headers:h});
+    if(r.status!==200)return {ok:false,status:r.status};
+    const t=cp1251(await r.arrayBuffer());
+    return {ok:true,text:t,sc:r.headers.get('set-cookie')||''};
+  };
+  let a=await ask();
+  if(!a.ok)return {ok:false,status:a.status};
+  if(a.text.indexOf('catalog-item')===-1){
+    const c1=(a.sc.match(/hg-client-security=([^;]+)/)||[])[1]||(zeonCookie.match(/hg-client-security=([^;]+)/)||[])[1]||'';
+    const c2=(a.text.match(/hg-security=([^;";]+)/)||[])[1]||'';
+    if(!c1||!c2)return {ok:false,status:'challenge'};
+    zeonCookie='hg-client-security='+c1+'; hg-security='+c2;
+    a=await ask();
+    if(!a.ok)return {ok:false,status:a.status};
+  }
+  if(a.text.indexOf('catalog-item')===-1)return {ok:false,status:'challenge'};
+  return {ok:true,text:a.text};
+};
 const zeonFeed=async function(vol){
   const base='https://www.zeon.by/kompyutery_i_seti/kompyutery_i_komplektuyuschie/operativnaya_pamyat/';
   const q='fp%5B3407%5D%5B%5D=ddr5%20dimm&fp%5B3406%5D%5B%5D='+vol+'&inorder=1';
   try{
-    const r=await fetch(base+'?'+q,{headers:htmlHd});
-    if(r.status!==200)return null;
-    const t=cp1251(await r.arrayBuffer());
-    if(t.indexOf('catalog-item')===-1&&(t.length<20000||/Verification|hg-client-security/i.test(t)))return null;
+    const a=await zeonGet(base+'?'+q);
+    if(!a.ok)return null;
+    const t=a.text;
     const out=[];
     for(const b of t.split('class="catalog-item"').slice(1)){
       const name=(b.match(/itemprop="name" content="([^"]+)"/)||[])[1]||'';
