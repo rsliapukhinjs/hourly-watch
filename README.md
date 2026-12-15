@@ -40,7 +40,11 @@ Price tracking, not discount tracking — same mechanism as a price alert:
 Sources (all fetched each run, same filter — DDR5 DIMM, ≥5200 MHz):
 
 - **onliner.by** — `catalog.onliner.by` search API, `volume_dram[from/to]` 16gb / 32gb
-- **zeon.by** — category HTML (cp1251), `fp[3407]=ddr5 dimm` + `fp[3406]=16|32`
+- **zeon.by** — category HTML (cp1251), `fp[3407]=ddr5 dimm` + `fp[3406]=16|32`.
+  From datacenter IPs (GitHub runners) zeon serves a small JS challenge that sets
+  `hg-client-security` + `hg-security` cookies; the fetcher reads both from the
+  challenge response and replays the request with them (same cookie is reused for
+  the second query in the run).
 - **dns-shop.by** — `DDR5` category HTML, `group=avail`, all result pages; layout and
   speed are read from the product spec bracket (`[16 ГБ x 2 шт, 5600 МГц, CL46]`)
 
