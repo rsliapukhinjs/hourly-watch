@@ -1,8 +1,9 @@
 # Deals watch — GitHub Actions + Telegram
 
-Hourly watch on **onliner.by**: hardware discounts ≥30% across four departments
-(**SSD · PSU · Case · Monitor**), plus a **RAM section** (cheapest 16 GB sticks,
-32 GB kits on discount). Results land in Telegram, and only when something fires.
+Hourly watch: hardware discounts ≥30% across four departments (**SSD · PSU ·
+Case · Monitor**) from **onliner.by**, plus a **RAM section** that tracks the
+cheapest 16 GB and 32 GB DDR5 across **onliner.by, zeon.by and dns-shop.by**.
+Results land in Telegram, and only when something fires.
 
 ## Files
 
@@ -33,16 +34,25 @@ Price tracking, not discount tracking — same mechanism as a price alert:
 
 | Part | What is tracked | Alert trigger |
 |---|---|---|
-| 16 GB DDR5 stick | cheapest in-stock single stick | **new 30-day low** |
-| 32 GB DDR5 (1×32 **or** 2×16) | cheapest in-stock kit of either layout | **new 30-day low** |
+| 16 GB DDR5 stick | cheapest in-stock **1×16** at ≥5200 MHz across all three shops | **new 30-day low** |
+| 32 GB DDR5 (**1×32 or 2×16**) | cheapest in-stock kit of either layout at ≥5200 MHz across all three shops | **new 30-day low** |
 
-Both use the server-side `volume_dram[from/to]` filter (one request each) and
-require **≥5200 MHz**; slower 4800 MHz kits are listed only as an "excluded"
-footnote. History lives in `state.json` as `ram.hist` / `ram.hist32`
-(day → price, 30-day window), so the first run is a silent baseline and any
-later dip produces the 🔥 line with the previous low.
+Sources (all fetched each run, same filter — DDR5 DIMM, ≥5200 MHz):
 
-RAM alerts are edge-triggered: a price that merely stays flat never re-notifies.
+- **onliner.by** — `catalog.onliner.by` search API, `volume_dram[from/to]` 16gb / 32gb
+- **zeon.by** — category HTML (cp1251), `fp[3407]=ddr5 dimm` + `fp[3406]=16|32`
+- **dns-shop.by** — `DDR5` category HTML, `group=avail`, all result pages; layout and
+  speed are read from the product spec bracket (`[16 ГБ x 2 шт, 5600 МГц, CL46]`)
+
+Slower 4800 MHz kits are never counted, only noted as an "excluded" footnote when
+one is cheaper than the qualifying best. History lives in `state.json` as
+`ram.hist` / `ram.hist32` (day → overall lowest price, 30-day window). The first
+run is a silent baseline; any dip below the prior 30-day low produces the 🔥 line
+with the previous low. The baseline includes earlier readings from the same day,
+so a price that stays at its new low does not re-alert every hour.
+
+The RAM message also lists the cheapest qualifying offer at each of the other
+shops, plus store/model/layout for the winner.
 
 ## Delivery
 
