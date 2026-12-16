@@ -113,17 +113,19 @@ const ramPrevItems=(st.ramDisc&&Array.isArray(st.ramDisc.items))?st.ramDisc.item
 const ramPrevMap=new Map(ramPrevItems.map(function(i){return [i.id,i];}));
 newStates.ramDisc={items:ramDeals.map(function(d){return d.item;})};
 
+const meaningfulDrop=function(prev,cur){return cur<=prev-Math.max(1,prev*0.01)+1e-9;};
+
 const lowTrack=function(prevHist,min){
   const kept=(Array.isArray(prevHist)?prevHist:[]).filter(function(h){return h&&h.d&&h.d>=cutoff;}).map(function(h){return {d:h.d,p:+h.p};});
   const priorDays=kept.filter(function(h){return h.d!==today;});
   const todayPrev=kept.filter(function(h){return h.d===today;}).reduce(function(a,h){return a<h.p?a:h.p;},Infinity);
-  // baseline = best of prior days AND earlier readings today, so a flat price doesn't re-alert every hour
+  // baseline = best of prior days AND earlier readings today; alert only on a meaningful drop (>=1% or >=1 BYN)
   let baseline=priorDays.reduce(function(a,h){return h.p<a?h.p:a;},Infinity);
   if(isFinite(todayPrev))baseline=Math.min(baseline,todayPrev);
   let isNew=false,priorMin=null;
   if(min&&isFinite(baseline)){
     priorMin=baseline;
-    if(min.price<baseline-0.005)isNew=true;
+    if(meaningfulDrop(baseline,min.price))isNew=true;
   }
   const hist=priorDays.slice(-61);
   const todayMin=min?Math.min(min.price,todayPrev):(isFinite(todayPrev)?todayPrev:null);
@@ -141,18 +143,25 @@ for(const k of KINDS){
   const pis=(st[k]&&st[k].prev&&Array.isArray(st[k].prev.items))?st[k].prev.items:[];
   prevMaps[k]=new Map(pis.map(function(i){return [i.id,i];}));
 }
-// notify each deal once; re-notify only if its discount grows or price drops
+// notify each deal once; keep history across temporary disappearances
 const sentPrev=(st.sent&&typeof st.sent==='object')?st.sent:{};
-const sentNow={};
-const markFresh=function(i){
+const sentNow=Object.assign({},sentPrev);
+// hardware: re-notify on a higher discount or a meaningful (>=1% or >=1 BYN) price drop
+const markHardware=function(i){
   const s=sentPrev[i.id];
-  const isFresh=!s||i.disc>s.d+0.001||i.price<s.p-0.005;
+  const isFresh=!s||i.disc>s.d||meaningfulDrop(s.p,i.price);
   if(isFresh)sentNow[i.id]={d:s?Math.max(s.d,i.disc):i.disc,p:s?Math.min(s.p,i.price):i.price};
-  else sentNow[i.id]={d:s.d,p:s.p};
   return isFresh;
 };
-const freshDeals=deals.filter(function(d){return markFresh(d.item);});
-const freshRamDeals=ramDeals.filter(function(d){return markFresh(d.item);});
+// RAM discount deals: re-notify only when the discount percentage itself increases
+const markRamDeal=function(i){
+  const s=sentPrev[i.id];
+  const isFresh=!s||i.disc>s.d;
+  if(isFresh)sentNow[i.id]={d:s?Math.max(s.d,i.disc):i.disc,p:s?Math.min(s.p,i.price):i.price};
+  return isFresh;
+};
+const freshDeals=deals.filter(function(d){return markHardware(d.item);});
+const freshRamDeals=ramDeals.filter(function(d){return markRamDeal(d.item);});
 newStates.sent=sentNow;
 const goneBy={ssd:[],psu:[],case:[],monitor:[]};
 for(const k of KINDS){

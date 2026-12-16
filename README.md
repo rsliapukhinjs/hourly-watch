@@ -64,12 +64,14 @@ Two things, both on **onliner.by** `catalog.onliner.by` search API, DDR5 DIMM,
 **RAM discounts**: separate discount-sorted API queries for 16gb / 32gb volumes,
 filtered to **≥30%** discount (onliner's % vs median across shops). No price cap —
 the 16/32 GB scope is the cap. Each qualifying discount deal is announced **once**
-via the same `sent` map as hardware deals (re-notifies only if discount grows or
-price drops). Slower 4800 MHz kits are never counted, only noted as an "excluded"
+via the same `sent` map as hardware deals; it re-notifies only when its **discount
+percentage increases** (not on kopeck price drift). Slower 4800 MHz kits are never counted, only noted as an "excluded"
 footnote when one is cheaper than the qualifying best. History lives in `state.json`
-as `ram.hist` / `ram.hist32` (day → lowest price, 30-day window); the baseline
-includes earlier readings from the same day, so a price that stays at its new low
-does not re-alert every hour.
+as `ram.hist` / `ram.hist32` (day → lowest price, 30-day window); a 🔥 new low
+requires a **meaningful drop — at least 1% or 1 BYN** below the prior 30-day low,
+so slow penny-by-penny drift does not alert hourly. The notification history in
+`sent` is kept across temporary disappearances, so an item that flickers out and
+back does not re-announce the same discount.
 
 ## Delivery
 
@@ -77,10 +79,13 @@ A message is sent **only when at least one trigger fires**:
 
 - **New hardware deal** at ≥30%. Each deal is announced **once** — it is recorded in
   `state.json` (`sent`: id → best notified discount + price) and is not repeated
-  every hour. It re-notifies only if its **discount grows** or its **price drops**;
-  if it disappears and later returns, it counts as new again.
-- **New/changed RAM discount deal** at ≥30% (same once-per-deal rule).
-- **New 30-day low** on the cheapest 16 GB or 32 GB RAM.
+  every hour. It re-notifies only if its **discount grows** or its **price drops
+  meaningfully (≥1% or ≥1 BYN)**. Notified history is kept across temporary
+  disappearances, so returning items at the same discount stay quiet.
+- **New/changed RAM discount deal** at ≥30% (announced once; re-notifies only when
+  the discount percentage increases).
+- **Meaningful new 30-day low** on the cheapest 16 GB or 32 GB RAM (≥1% or ≥1 BYN
+  below the prior low; kopeck drift is ignored).
 
 Otherwise the run is silent; state still updates, so Δ and `Gone` tracking stay
 correct.
