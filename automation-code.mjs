@@ -178,6 +178,40 @@ for(const k of KINDS){
 const ramAlert=(t16&&t16.isNew)||(t32&&t32.isNew);
 if(!freshDeals.length&&!freshRamDeals.length&&!ramAlert) return {state:newStates};
 
+const shortName=function(n){return String(n).replace(/(\d+\s*MHz)\s+\S+$/,'$1');};
+const changeLines=[];
+for(const d of freshDeals){
+  const i=d.item,s=sentPrev[i.id],label=NAMES[d.kind];
+  if(!s){
+    changeLines.push('NEW '+label+' deal: '+shortName(i.n)+' — '+money(i.price)+' BYN, −'+i.disc+'%');
+  }else{
+    const reasons=[];
+    if(i.disc>s.d)reasons.push('discount −'+s.d+'% → −'+i.disc+'%');
+    if(meaningfulDrop(s.p,i.price))reasons.push('price '+money(s.p)+' → '+money(i.price)+' BYN');
+    if(!reasons.length)reasons.push('now '+money(i.price)+' BYN, −'+i.disc+'%');
+    changeLines.push('UPDATED '+label+' deal: '+shortName(i.n)+' — '+reasons.join('; '));
+  }
+}
+for(const d of freshRamDeals){
+  const i=d.item,s=sentPrev[i.id];
+  if(!s){
+    changeLines.push('NEW RAM discount: '+shortName(i.n)+' — '+money(i.price)+' BYN, −'+i.disc+'%');
+  }else{
+    changeLines.push('HIGHER RAM discount: '+shortName(i.n)+' — −'+s.d+'% → −'+i.disc+'%, now '+money(i.price)+' BYN');
+  }
+}
+for(const k of KINDS){
+  for(const pi of goneBy[k])changeLines.push('GONE '+NAMES[k]+' deal: '+shortName(pi.n)+' (was '+money(pi.price)+' BYN)');
+}
+const addLowChange=function(label,lo,t){
+  if(!lo||!t||!t.isNew||t.priorMin==null)return;
+  const drop=t.priorMin-lo.price;
+  const pct=drop/t.priorMin*100;
+  changeLines.push('NEW '+label+' RAM low: '+shortName(lo.n)+' — '+money(lo.price)+' BYN, down '+money(drop)+' BYN ('+pct.toFixed(1).replace('.',',')+'%) from '+money(t.priorMin));
+};
+addLowChange('16 GB',min16,t16);
+addLowChange('32 GB',min32,t32);
+
 const cell=function(s){return String(s==null?'':s).replace(/\|/g,'/').replace(/\s*\n\s*/g,' ');};
 const layoutTag=function(x){return x.mods===2?'2×16':('1×'+x.gb);};
 const deltaOf=function(d){
@@ -213,6 +247,11 @@ const ramSummaryPart=function(label,lo,t){
   return label+' **'+money(lo.price)+' BYN**'+(t&&t.isNew?' 🔥 new low':'');
 };
 out.push('**RAM summary:** '+ramSummaryPart('16 GB',min16,t16)+' · '+ramSummaryPart('32 GB',min32,t32)+' · discounted: '+ramDeals.length+' ('+freshRamDeals.length+' new/changed)');
+if(changeLines.length){
+  out.push('');
+  out.push('**Changes since last report:**');
+  for(const c of changeLines)out.push('- '+c);
+}
 
 for(const k of KINDS){
   out.push('');
@@ -295,4 +334,4 @@ if(notes.length){
   out.push('');
   for(const n of notes)out.push('- '+n);
 }
-return {state:newStates,send:{prompt:out.join('\n')}};
+return {state:newStates,send:{prompt:out.join('\n'),changes:changeLines}};

@@ -31,7 +31,10 @@ own section and table in the report.
 
 ## Report format (`watch-*.md`)
 
-- Title + timestamp, source/filter line, hardware summary and RAM summary.
+- Title + timestamp, source/filter line, hardware summary, RAM summary, and a
+  `**Changes since last report:**` bullet list when something triggered the
+  report (new deals, higher discounts, meaningful price drops, new RAM lows,
+  gone deals).
 - One `## <Department>` section per department (`SSD`, `PSU`, `Case`, `Monitor`),
   with its filter note, a table (`Model | Price, BYN | Discount | Config | Stores |
   Rating | Δ | Link`), and a footer (minimum price, biggest discount, active and
@@ -46,8 +49,11 @@ own section and table in the report.
 - `## Notes` section only when a feed was unavailable.
 
 Tables show the current active deals; `Δ` marks `new`, ↓/↑ price change, or `—`
-relative to the previous run. The Telegram caption is generated from the
-`**Hardware summary:**` and `**RAM summary:**` lines.
+relative to the previous run. The Telegram caption starts with a **`What changed`**
+block built from `send.changes` (up to the 1024-char caption limit, with an
+`…and N more in the report` overflow line), then the `**Hardware summary:**` and
+`**RAM summary:**` lines. If `send.changes` is empty it falls back to the
+summaries only.
 
 ## RAM section
 
@@ -99,5 +105,5 @@ so the workflow is `workflow_dispatch` only and an external scheduler
 ## Local test (no Telegram)
 
 ```bash
-node watch.mjs   # prints the report when TELEGRAM_* env vars are absent
+node watch.mjs   # prints the report + caption preview when TELEGRAM_* env vars are absent
 ```
