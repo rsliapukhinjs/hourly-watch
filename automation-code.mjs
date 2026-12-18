@@ -229,109 +229,43 @@ const ramDeltaOf=function(d){
   return '—';
 };
 const ratingOf=function(i){return i.rc>0?i.r.toFixed(1).replace('.',',')+' ('+i.rc+')':'—';};
-const DEPT_NOTE={
-  ssd:'≥512 GB · NVMe PCIe 4.0/5.0 · ≤400 BYN',
-  psu:'≥750 W · 80 PLUS Gold or better · ≤400 BYN',
-  case:'ATX/micro-ATX · tempered glass · ≥2 pre-installed fans · no RGB · ≤200 BYN',
-  monitor:'27″ exactly · IPS · ≥2560×1440 · ≥100 Hz · ≤600 BYN'
-};
-
 const out=[];
-out.push('# PC Deal Watch — '+stamp+' (Minsk)');
-out.push('');
-out.push('**Source:** onliner.by — hardware and RAM discounts ≥30% vs median across shops; RAM price tracker: cheapest in-stock DDR5 DIMM ≥5200 MHz vs 30-day low.');
-out.push('');
-out.push('**Hardware summary:** SSD '+activeBy.ssd.length+' · PSU '+activeBy.psu.length+' · Case '+activeBy.case.length+' · Monitor '+activeBy.monitor.length+' active ('+freshDeals.length+' new/changed)');
-const ramSummaryPart=function(label,lo,t){
-  if(!lo)return label+' n/a';
-  return label+' **'+money(lo.price)+' BYN**'+(t&&t.isNew?' 🔥 new low':'');
-};
-out.push('**RAM summary:** '+ramSummaryPart('16 GB',min16,t16)+' · '+ramSummaryPart('32 GB',min32,t32)+' · discounted: '+ramDeals.length+' ('+freshRamDeals.length+' new/changed)');
-if(changeLines.length){
-  out.push('');
-  out.push('**Changes since last report:**');
-  for(const c of changeLines)out.push('- '+c);
-}
-
 for(const k of KINDS){
   out.push('');
   out.push('## '+NAMES[k]);
   out.push('');
-  out.push('_'+DEPT_NOTE[k]+'_');
-  out.push('');
-  const list=activeBy[k];
-  if(!list.length){
-    out.push('_No qualifying deals right now._');
-  }else{
-    out.push('| Model | Price, BYN | Discount | Config | Stores | Rating | Δ | Link |');
-    out.push('|---|---:|---:|---|---:|---|---|---|');
-    for(const d of list){
-      const i=d.item;
-      out.push('| '+cell(i.n)+' | '+money(i.price)+' | −'+i.disc+'% | '+cell(i.cfg)+' | '+i.offers+' | '+ratingOf(i)+' | '+deltaOf(d)+' | [open]('+i.u+') |');
-    }
-    let mn=list[0].item,mx=list[0].item;
-    for(const d of list){
-      if(d.item.price<mn.price)mn=d.item;
-      if(d.item.disc>mx.disc)mx=d.item;
-    }
-    out.push('');
-    out.push('Minimum price: **'+money(mn.price)+' BYN** — '+mn.n+' · Biggest discount: **−'+mx.disc+'%** — '+mx.n+(mx.med?' (median '+money(mx.med)+' BYN)':'')+' · Active: '+list.length+' · New/changed: '+freshBy[k].length);
-  }
-  if(goneBy[k].length){
-    out.push('');
-    out.push('Gone: '+goneBy[k].slice(0,5).map(function(pi){return pi.n+' (was '+money(pi.price)+')';}).join(' · '));
+  out.push('| Model | Price, BYN | Discount | Config | Stores | Rating | Δ | Link |');
+  out.push('|---|---:|---:|---|---:|---|---|---|');
+  for(const d of activeBy[k]){
+    const i=d.item;
+    out.push('| '+cell(i.n)+' | '+money(i.price)+' | −'+i.disc+'% | '+cell(i.cfg)+' | '+i.offers+' | '+ratingOf(i)+' | '+deltaOf(d)+' | [open]('+i.u+') |');
   }
 }
 
 out.push('');
 out.push('## RAM');
 out.push('');
-out.push('_Cheapest in stock on onliner.by · DDR5 DIMM ≥5200 MHz · 16 GB = 1×16 · 32 GB = 1×32 or 2×16 · tracked vs 30-day low_');
-out.push('');
 out.push('| Capacity | Cheapest, BYN | Model | Layout | Stores | Rating | 30-day low | Link |');
 out.push('|---|---:|---|---|---:|---|---|---|');
 const ramRow=function(label,lo,t){
   if(!lo){
-    out.push('| '+label+' | — | _no qualifying offers_ | — | — | — | — | — |');
+    out.push('| '+label+' | — | — | — | — | — | — | — |');
     return;
   }
-  const lowTxt=t.isNew?'🔥 **new low**'+(t.priorMin!=null?' (prev '+money(t.priorMin)+')':''):(t.priorMin!=null?'low '+money(t.priorMin)+' BYN':'—');
+  const lowTxt=t.isNew?'new low'+(t.priorMin!=null?' (prev '+money(t.priorMin)+')':''):(t.priorMin!=null?'low '+money(t.priorMin)+' BYN':'—');
   out.push('| '+label+' | '+money(lo.price)+' | '+cell(lo.n)+' | '+layoutTag(lo)+' | '+lo.offers+' | '+ratingOf(lo)+' | '+lowTxt+' | [open]('+lo.u+') |');
 };
 ramRow('16 GB',min16,t16);
 ramRow('32 GB',min32,t32);
-const exclusions=[];
-if(r16&&r16.slow&&min16&&r16.slow.price<min16.price-0.005)exclusions.push('16 GB: '+r16.slow.n+' — '+money(r16.slow.price)+' BYN, only '+r16.slow.hz+' MHz');
-if(r32&&r32.slow&&min32&&r32.slow.price<min32.price-0.005)exclusions.push('32 GB: '+r32.slow.n+' — '+money(r32.slow.price)+' BYN, only '+r32.slow.hz+' MHz');
-if(exclusions.length){
-  out.push('');
-  out.push('_Excluded (below '+RAM_MIN_HZ+' MHz): '+exclusions.join(' · ')+'_');
-}
 
 out.push('');
-out.push('### Discounted RAM ≥30%');
+out.push('## Discounted RAM');
 out.push('');
-out.push('_DDR5 DIMM ≥5200 MHz · 16 GB = 1×16 · 32 GB = 1×32 or 2×16 · onliner.by_');
-out.push('');
-if(!ramDeals.length){
-  out.push('_No qualifying RAM discounts right now._');
-}else{
-  out.push('| Model | Price, BYN | Discount | Config | Stores | Rating | Δ | Link |');
-  out.push('|---|---:|---:|---|---:|---|---|---|');
-  for(const d of ramDeals){
-    const i=d.item;
-    const cfg=(i.mods===2?'2×16':'1×'+i.gb)+' · '+i.hz+' MHz'+(i.cl?' · CL'+i.cl:'');
-    out.push('| '+cell(i.n)+' | '+money(i.price)+' | −'+i.disc+'% | '+cfg+' | '+i.offers+' | '+ratingOf(i)+' | '+ramDeltaOf(d)+' | [open]('+i.u+') |');
-  }
-  const best=ramDeals[0].item;
-  out.push('');
-  out.push('Biggest discount: **−'+best.disc+'%** — '+best.n+(best.med?' (median '+money(best.med)+' BYN)':'')+' · Active: '+ramDeals.length+' · New/changed: '+freshRamDeals.length);
-}
-
-if(notes.length){
-  out.push('');
-  out.push('## Notes');
-  out.push('');
-  for(const n of notes)out.push('- '+n);
+out.push('| Model | Price, BYN | Discount | Config | Stores | Rating | Δ | Link |');
+out.push('|---|---:|---:|---|---:|---|---|---|');
+for(const d of ramDeals){
+  const i=d.item;
+  const cfg=(i.mods===2?'2×16':'1×'+i.gb)+' · '+i.hz+' MHz'+(i.cl?' · CL'+i.cl:'');
+  out.push('| '+cell(i.n)+' | '+money(i.price)+' | −'+i.disc+'% | '+cfg+' | '+i.offers+' | '+ratingOf(i)+' | '+ramDeltaOf(d)+' | [open]('+i.u+') |');
 }
 return {state:newStates,send:{prompt:out.join('\n'),changes:changeLines}};

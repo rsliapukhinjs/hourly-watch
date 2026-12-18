@@ -11,7 +11,7 @@ and only when something fires.
   writes the new state back, sends the report to Telegram (caption + `watch-*.md`
   attachment with the full structured report).
 - `automation-code.mjs` — the job code (Code Mode fragment: globals
-  `state`/`now`/`fetch`, returns `{state, send:{prompt}}`).
+  `state`/`now`/`fetch`, returns `{state, send:{prompt,changes}}`).
 - `state.json` — Δ baselines per department, ETags, RAM price history. The
   workflow commits it back after every run.
 - `.github/workflows/watch.yml` — **dispatch-only** (see `SETUP-CRON.md`).
@@ -31,29 +31,20 @@ own section and table in the report.
 
 ## Report format (`watch-*.md`)
 
-- Title + timestamp, source/filter line, hardware summary, RAM summary, and a
-  `**Changes since last report:**` bullet list when something triggered the
-  report (new deals, higher discounts, meaningful price drops, new RAM lows,
-  gone deals).
-- One `## <Department>` section per department (`SSD`, `PSU`, `Case`, `Monitor`),
-  with its filter note, a table (`Model | Price, BYN | Discount | Config | Stores |
-  Rating | Δ | Link`), and a footer (minimum price, biggest discount, active and
-  new/changed counts). Empty departments say `No qualifying deals right now.`
-- `Gone:` line inside a department when a previously listed item drops out.
-- `## RAM` section with:
-  - a price table (`Capacity | Cheapest, BYN | Model | Layout | Stores | Rating |
-    30-day low | Link`) for 16 GB and 32 GB, plus an `Excluded` footnote for
-    slower-than-5200 kits that are cheaper than the best qualifying one;
-  - a `### Discounted RAM ≥30%` table (`Model | Price, BYN | Discount | Config |
-    Stores | Rating | Δ | Link`) with biggest-discount footer.
-- `## Notes` section only when a feed was unavailable.
+The `.md` contains **only category headings and tables** — no title, source or
+filter notes, summaries, footers, `Gone:` lines, excluded footnotes or notes:
+
+- `## SSD`, `## PSU`, `## Case`, `## Monitor` — `Model | Price, BYN | Discount |
+  Config | Stores | Rating | Δ | Link` (empty categories keep the header-only table).
+- `## RAM` — `Capacity | Cheapest, BYN | Model | Layout | Stores | Rating |
+  30-day low | Link`.
+- `## Discounted RAM` — `Model | Price, BYN | Discount | Config | Stores | Rating |
+  Δ | Link`.
 
 Tables show the current active deals; `Δ` marks `new`, ↓/↑ price change, or `—`
-relative to the previous run. The Telegram caption starts with a **`What changed`**
-block built from `send.changes` (up to the 1024-char caption limit, with an
-`…and N more in the report` overflow line), then the `**Hardware summary:**` and
-`**RAM summary:**` lines. If `send.changes` is empty it falls back to the
-summaries only.
+relative to the previous run. The **Telegram caption contains only the change
+bullets** from `send.changes` (no title, summaries or “report attached” line;
+truncated to fit Telegram's 1024-char limit with an `…and N more` overflow line).
 
 ## RAM section
 
@@ -71,8 +62,8 @@ Two things, both on **onliner.by** `catalog.onliner.by` search API, DDR5 DIMM,
 filtered to **≥30%** discount (onliner's % vs median across shops). No price cap —
 the 16/32 GB scope is the cap. Each qualifying discount deal is announced **once**
 via the same `sent` map as hardware deals; it re-notifies only when its **discount
-percentage increases** (not on kopeck price drift). Slower 4800 MHz kits are never counted, only noted as an "excluded"
-footnote when one is cheaper than the qualifying best. History lives in `state.json`
+percentage increases** (not on kopeck price drift). Slower 4800 MHz kits are never
+counted. History lives in `state.json`
 as `ram.hist` / `ram.hist32` (day → lowest price, 30-day window); a 🔥 new low
 requires a **meaningful drop — at least 1% or 1 BYN** below the prior 30-day low,
 so slow penny-by-penny drift does not alert hourly. The notification history in

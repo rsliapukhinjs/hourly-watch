@@ -21,36 +21,28 @@ if (!prompt) {
 }
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const plain = (s) => s.replace(/\*\*/g, '');
-const timeM = prompt.match(/(\d{2}\.\d{2}, \d{2}:\d{2})/);
-const hwM = prompt.match(/^\*\*Hardware summary:\*\*\s*(.+)$/m);
-const ramM = prompt.match(/^\*\*RAM summary:\*\*\s*(.+)$/m);
 const changes = (result && result.send && Array.isArray(result.send.changes) ? result.send.changes : [])
   .filter((s) => typeof s === 'string' && s.trim());
 
+// caption = only the change bullets, nothing else
 const captionLines = [];
-captionLines.push('<b>Deals watch</b>' + (timeM ? ' ' + esc(timeM[1]) : ''));
 if (changes.length) {
-  captionLines.push('');
-  captionLines.push('<b>What changed</b>');
-  let used = captionLines.join('\n').length;
+  let used = 0;
   let shown = 0;
   for (const ch of changes) {
     const text = ch.length > 220 ? ch.slice(0, 219) + '…' : ch;
     const line = '• ' + esc(text);
-    // leave room for the summary lines below; keep the caption within Telegram's 1024-char limit
-    if (shown > 0 && used + line.length + 1 > 780) {
-      captionLines.push('• …and ' + (changes.length - shown) + ' more in the report');
+    if (shown > 0 && used + line.length + 1 > 1000) {
+      captionLines.push('• …and ' + (changes.length - shown) + ' more');
       break;
     }
     captionLines.push(line);
     used += line.length + 1;
     shown++;
   }
+} else {
+  captionLines.push('Update');
 }
-if (hwM) captionLines.push('Hardware: ' + esc(plain(hwM[1])));
-if (ramM) captionLines.push('RAM: ' + esc(plain(ramM[1])));
-captionLines.push('Full report attached.');
 const caption = captionLines.join('\n').slice(0, 1000);
 
 function stripModelNumbers(text) {
