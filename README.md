@@ -24,7 +24,7 @@ and only when something fires.
 | SSD | `/search/ssd` | ≥512 GB · NVMe PCIe 4.0 x4 / 5.0 | ≤400 BYN |
 | PSU | `/search/powersupply` | ≥750 W · 80 PLUS Gold / Platinum / Titanium | ≤400 BYN |
 | Case | `/search/chassis` | ATX/micro-ATX · tempered glass · ≥2 included fans · no RGB/ARGB | ≤200 BYN |
-| Monitor | `/search/display` | 27″ exactly · IPS · ≥100 Hz | ≤600 BYN |
+| Monitor | `/search/display` | 27″ exactly · IPS · ≥2560×1440 · ≥100 Hz | ≤600 BYN |
 
 Sorted by discount (tie-break: lower price), no row cap. Each department gets its
 own section and table in the report.
