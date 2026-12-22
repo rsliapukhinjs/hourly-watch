@@ -40,13 +40,20 @@ for(const kind of KINDS){
 }
 deals.sort(function(a,b){return b.item.disc-a.item.disc||a.item.price-b.item.price;});
 
-/* ---------- RAM: cheapest 16 GB and cheapest 32 GB (1x32 or 2x16) on onliner.by, vs 30-day low ---------- */
+/* ---------- RAM: cheapest 16 GB and 32 GB (1x32 or 2x16) across onliner, zeon, dns-shop, vs 30-day low; discounts on onliner ---------- */
 const nowMs=new Date(now).getTime();
 const isoDay=function(ms){return new Date(ms).toISOString().slice(0,10);};
 const today=isoDay(nowMs);
 const cutoff=isoDay(nowMs-30*86400000);
 const RAM_MIN_HZ=5200;
+const RAM_STORES=['onliner.by','zeon.by','dns-shop.by'];
 const ramHd={'Accept':'application/json','User-Agent':'price-tracker/1.0 (personal use)'};
+const htmlHd={'User-Agent':'price-tracker/1.0 (personal use)','Accept':'text/html,application/xhtml+xml','Accept-Language':'ru-BY,ru;q=0.9'};
+const CYR='АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюя';
+const EXTRA={0xA0:' ',0xA8:'Ё',0xAB:'«',0xAD:'-',0xB0:'°',0xB8:'ё',0xB9:'№',0xBB:'»',0x96:'–',0x97:'—'};
+function cp1251(buf){const b=new Uint8Array(buf);let o='';for(let i=0;i<b.length;i++){const c=b[i];if(c<0x80)o+=String.fromCharCode(c);else if(c>=0xC0)o+=CYR[c-0xC0];else o+=EXTRA[c]||'';}return o;}
+
+// --- onliner.by (API) ---
 const ramFeed=async function(qs,order){
   try{
     const r=await fetch('https://catalog.onliner.by/sdapi/catalog.api/search/dram?dramkit%5B0%5D=ddr5dimm&'+qs+'&order='+(order||'price%3Aasc')+'&limit=50&page=1',{headers:ramHd});
@@ -59,7 +66,7 @@ const parseRam=function(p){
   const desc=p.description||'';
   const m=desc.match(/^([\d\s\u00a0]+)\s*ГБ,\s*(\d+)\s*модул/);
   if(!m||!p.prices)return null;
-  return {id:String(p.id),gb:parseInt(m[1].replace(/[\s\u00a0]/g,''),10),mods:+m[2],
+  return {store:'onliner.by',id:String(p.id),gb:parseInt(m[1].replace(/[\s\u00a0]/g,''),10),mods:+m[2],
     hz:+(desc.match(/(\d{4})\s*МГц/)||[])[1]||0,
     cl:+(desc.match(/CL\s*(\d+)/)||[])[1]||0,
     n:enU(p.full_name||p.name),
@@ -72,27 +79,133 @@ const raw16=await ramFeed('volume_dram%5Bfrom%5D=16gb&volume_dram%5Bto%5D=16gb')
 const raw32=await ramFeed('volume_dram%5Bfrom%5D=32gb&volume_dram%5Bto%5D=32gb');
 const rawDisc16=await ramFeed('volume_dram%5Bfrom%5D=16gb&volume_dram%5Bto%5D=16gb','discount%3Adesc');
 const rawDisc32=await ramFeed('volume_dram%5Bfrom%5D=32gb&volume_dram%5Bto%5D=32gb','discount%3Adesc');
-if(!raw16)notes.push('RAM 16 GB feed unavailable');
-if(!raw32)notes.push('RAM 32 GB feed unavailable');
-if(!rawDisc16)notes.push('RAM 16 GB discount feed unavailable');
-if(!rawDisc32)notes.push('RAM 32 GB discount feed unavailable');
-const pickRam=function(prods,gb,modsAllowed){
-  if(prods==null)return null;
-  const all=[];
-  for(const raw of prods){
-    const x=parseRam(raw);
-    if(!x||x.gb!==gb||modsAllowed.indexOf(x.mods)<0||!x.price||x.price<=0)continue;
-    all.push(x);
-  }
-  const fast=all.filter(function(x){return x.hz>=RAM_MIN_HZ;}).sort(function(a,b){return a.price-b.price;});
-  const slow=all.filter(function(x){return x.hz<RAM_MIN_HZ;}).sort(function(a,b){return a.price-b.price;});
-  return {best:fast[0]||null,slow:slow[0]||null};
-};
-const r16=pickRam(raw16,16,[1]);
-const r32=pickRam(raw32,32,[1,2]);
-const min16=r16&&r16.best?r16.best:null;
-const min32=r32&&r32.best?r32.best:null;
+const oList16=raw16?raw16.map(parseRam).filter(Boolean):null;
+const oList32=raw32?raw32.map(parseRam).filter(Boolean):null;
 
+// --- zeon.by (cp1251 HTML; solves hg-client-security JS challenge on datacenter IPs) ---
+let zeonCookie='';
+const zeonGet=async function(url){
+  const hd={'User-Agent':'price-tracker/1.0 (personal use)','Accept':'text/html,application/xhtml+xml','Accept-Language':'ru-BY,ru;q=0.9'};
+  const ask=async function(){
+    const h=zeonCookie?Object.assign({},hd,{Cookie:zeonCookie}):hd;
+    const r=await fetch(url,{headers:h});
+    if(r.status!==200)return {ok:false,status:r.status};
+    const t=cp1251(await r.arrayBuffer());
+    return {ok:true,text:t,sc:r.headers.get('set-cookie')||''};
+  };
+  let a=await ask();
+  if(!a.ok)return {ok:false,status:a.status};
+  if(a.text.indexOf('catalog-item')===-1){
+    const c1=(a.sc.match(/hg-client-security=([^;]+)/)||[])[1]||(zeonCookie.match(/hg-client-security=([^;]+)/)||[])[1]||'';
+    const c2=(a.text.match(/hg-security=([^;";]+)/)||[])[1]||'';
+    if(!c1||!c2)return {ok:false,status:'challenge'};
+    zeonCookie='hg-client-security='+c1+'; hg-security='+c2;
+    a=await ask();
+    if(!a.ok)return {ok:false,status:a.status};
+  }
+  if(a.text.indexOf('catalog-item')===-1)return {ok:false,status:'challenge'};
+  return {ok:true,text:a.text};
+};
+const zeonFeed=async function(vol){
+  const base='https://www.zeon.by/kompyutery_i_seti/kompyutery_i_komplektuyuschie/operativnaya_pamyat/';
+  const q='fp%5B3407%5D%5B%5D=ddr5%20dimm&fp%5B3406%5D%5B%5D='+vol+'&inorder=1';
+  try{
+    const a=await zeonGet(base+'?'+q);
+    if(!a.ok)return null;
+    const t=a.text;
+    const out=[];
+    for(const b of t.split('class="catalog-item"').slice(1)){
+      const name=(b.match(/itemprop="name" content="([^"]+)"/)||[])[1]||'';
+      if(!name||name.indexOf('Интернет-магазин')!==-1)continue;
+      if(!/DDR5/i.test(name))continue;
+      const price=parseFloat((b.match(/itemprop="price" content="([\d.]+)"/)||[])[1]||'0');
+      if(!(price>0))continue;
+      const url=(b.match(/class="catalog-item-title"><a href="([^"]+)"/)||[])[1]||'';
+      out.push({name:name.replace('Оперативная память ',''),price,url});
+    }
+    return out;
+  }catch(e){return null;}
+};
+const parseZeon=function(x){
+  const s=x.name;
+  let mods=1,per=0,total=0;
+  const kit=s.match(/(\d+)\s*[xх×]\s*(\d+)\s*(?:ГБ|GB|Gb)/i);
+  if(kit){mods=+kit[1];per=+kit[2];total=mods*per;}
+  else{const m=s.match(/(\d+)\s*(?:ГБ|GB|Gb)/i);if(!m)return null;per=+m[1];total=per;}
+  let hz=+(s.match(/(\d{3,4})\s*(?:МГц|MHz)/i)||[])[1]||0;
+  if(!hz){const pc5=s.match(/PC5-(\d+)/i);if(pc5)hz=Math.round(+pc5[1]/8);}
+  if(!hz||!total)return null;
+  return {store:'zeon.by',id:(x.url.split('/product/')[1]||'').split('-')[0]||enU(s),n:enU(s),gb:total,mods,per,hz,cl:0,
+    price:x.price,offers:1,r:0,rc:0,u:x.url||'https://www.zeon.by/'};
+};
+const rawZ16=await zeonFeed(16);
+const rawZ32=await zeonFeed(32);
+const zList16=rawZ16?rawZ16.map(parseZeon).filter(Boolean):null;
+const zList32=rawZ32?rawZ32.map(parseZeon).filter(Boolean):null;
+
+// --- dns-shop.by (DDR5 category HTML, all result pages) ---
+const dnsFeed=async function(){
+  try{
+    const base='https://dns-shop.by/ru/category/v/4e4a9b02549e8ef4/ddr5/?group=avail&sort=price-asc';
+    const r1=await fetch(base+'&page=1',{headers:htmlHd});
+    if(r1.status!==200)return null;
+    const t1=new TextDecoder('utf-8').decode(await r1.arrayBuffer());
+    const pgl=t1.match(/js--ajax-pagination-data[^>]*>[\s\S]{0,200}?"pageLast":\s*(\d+)/);
+    let pageLast=pgl?+pgl[1]:1;
+    if(!(pageLast>=1)||pageLast>30)pageLast=1;
+    const texts=[t1];
+    for(let pg=2;pg<=pageLast;pg++){
+      const r=await fetch(base+'&page='+pg,{headers:htmlHd});
+      if(r.status!==200)return null;
+      texts.push(new TextDecoder('utf-8').decode(await r.arrayBuffer()));
+    }
+    const raw=[];
+    for(const tx of texts){
+      for(const b of tx.split('js--product-list__product').slice(1)){
+        const title=((b.match(/catalog-category-product__title"[^>]*>\s*([^<]+)</)||[])[1]||'').trim();
+        const pm=(b.match(/current-price\s*">\s*([\d\s]+\.\d{2})/)||[])[1];
+        const price=pm?parseFloat(pm.replace(/\s/g,'')):0;
+        const url=((b.match(/href="(\/ru\/product\/[^"]+)"/)||[])[1])||'';
+        if(title&&price)raw.push({title,price,url});
+      }
+    }
+    return raw;
+  }catch(e){return null;}
+};
+const parseDns=function(x){
+  if(/SO.?DIMM/i.test(x.title))return null;
+  const sm=x.title.match(/\[(\d+)\s*ГБ\s*[x×]\s*(\d+)\s*шт,\s*(\d{3,4})\s*МГц(?:,\s*CL([\d-]+))?/i);
+  if(!sm)return null;
+  const per=+sm[1],mods=+sm[2],hz=+sm[3];
+  if(!per||!mods||!hz)return null;
+  const base=x.title.replace(/\s*\[[^\]]*x\s*\d+\s*шт[^\]]*\]\s*$/,'').replace(/^Оперативная память\s+/,'');
+  return {store:'dns-shop.by',id:(x.url.split('/')[3]||enU(base)),n:enU(base),gb:per*mods,mods,per,hz,cl:sm[4]?parseInt(sm[4],10):0,
+    price:x.price,offers:1,r:0,rc:0,u:'https://dns-shop.by'+x.url};
+};
+const rawD=await dnsFeed();
+const dList=rawD?rawD.map(parseDns).filter(Boolean):null;
+
+const buildCap=function(gb,modsAllowed,lists){
+  const stores={},fast=[],slow=[];
+  for(const s of RAM_STORES){
+    const arr=lists[s];
+    if(arr==null){stores[s]={ok:false,min:null,slowMin:null};continue;}
+    const match=arr.filter(function(x){return x.gb===gb&&modsAllowed.indexOf(x.mods)>=0&&x.price>0;}).sort(function(a,b){return a.price-b.price;});
+    const f=match.filter(function(x){return x.hz>=RAM_MIN_HZ;});
+    const sl=match.filter(function(x){return x.hz<RAM_MIN_HZ;});
+    stores[s]={ok:true,min:f[0]||null,slowMin:sl[0]||null};
+    for(const x of f)fast.push(x);
+    for(const x of sl)slow.push(x);
+  }
+  fast.sort(function(a,b){return a.price-b.price;});
+  slow.sort(function(a,b){return a.price-b.price;});
+  return {best:fast[0]||null,stores:stores,slow:slow[0]||null};
+};
+const cap16=buildCap(16,[1],{'onliner.by':oList16,'zeon.by':zList16,'dns-shop.by':dList});
+const cap32=buildCap(32,[1,2],{'onliner.by':oList32,'zeon.by':zList32,'dns-shop.by':dList});
+const min16=cap16.best,min32=cap32.best;
+
+// onliner-only RAM discounts (>=30%)
 const ramDeals=[];
 const ramSeen=new Set();
 const collectRamDeals=function(prods,gb,modsAllowed){
@@ -207,7 +320,7 @@ const addLowChange=function(label,lo,t){
   if(!lo||!t||!t.isNew||t.priorMin==null)return;
   const drop=t.priorMin-lo.price;
   const pct=drop/t.priorMin*100;
-  changeLines.push('NEW '+label+' RAM low: '+shortName(lo.n)+' — '+money(lo.price)+' BYN, down '+money(drop)+' BYN ('+pct.toFixed(1).replace('.',',')+'%) from '+money(t.priorMin));
+  changeLines.push('NEW '+label+' RAM low: '+shortName(lo.n)+' — '+money(lo.price)+' BYN ('+lo.store+'), down '+money(drop)+' BYN ('+pct.toFixed(1).replace('.',',')+'%) from '+money(t.priorMin));
 };
 addLowChange('16 GB',min16,t16);
 addLowChange('32 GB',min32,t32);
@@ -245,15 +358,15 @@ for(const k of KINDS){
 out.push('');
 out.push('## RAM');
 out.push('');
-out.push('| Capacity | Cheapest, BYN | Model | Layout | Stores | Rating | 30-day low | Link |');
-out.push('|---|---:|---|---|---:|---|---|---|');
+out.push('| Capacity | Cheapest, BYN | Model | Layout | Shop | Stores | Rating | 30-day low | Link |');
+out.push('|---|---:|---|---|---|---:|---|---|---|');
 const ramRow=function(label,lo,t){
   if(!lo){
-    out.push('| '+label+' | — | — | — | — | — | — | — |');
+    out.push('| '+label+' | — | — | — | — | — | — | — | — |');
     return;
   }
   const lowTxt=t.isNew?'new low'+(t.priorMin!=null?' (prev '+money(t.priorMin)+')':''):(t.priorMin!=null?'low '+money(t.priorMin)+' BYN':'—');
-  out.push('| '+label+' | '+money(lo.price)+' | '+cell(lo.n)+' | '+layoutTag(lo)+' | '+lo.offers+' | '+ratingOf(lo)+' | '+lowTxt+' | [open]('+lo.u+') |');
+  out.push('| '+label+' | '+money(lo.price)+' | '+cell(lo.n)+' | '+layoutTag(lo)+' | '+lo.store+' | '+lo.offers+' | '+ratingOf(lo)+' | '+lowTxt+' | [open]('+lo.u+') |');
 };
 ramRow('16 GB',min16,t16);
 ramRow('32 GB',min32,t32);

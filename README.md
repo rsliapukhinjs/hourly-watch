@@ -1,9 +1,10 @@
 # Deals watch — GitHub Actions + Telegram
 
-Hourly watch on **onliner.by**: hardware discounts ≥30% across four departments
-(**SSD · PSU · Case · Monitor**), plus a **RAM section** that tracks the cheapest
-16 GB and 32 GB DDR5 and reports discounted RAM (≥30%). Results land in Telegram,
-and only when something fires.
+Hourly watch: hardware discounts ≥30% across four departments (**SSD · PSU ·
+Case · Monitor**) from **onliner.by**, plus a **RAM section** that tracks the
+cheapest 16 GB and 32 GB DDR5 across **onliner.by, zeon.by and dns-shop.by** and
+reports discounted RAM (≥30%, onliner). Results land in Telegram, and only when
+something fires.
 
 ## Files
 
@@ -36,8 +37,8 @@ filter notes, summaries, footers, `Gone:` lines, excluded footnotes or notes:
 
 - `## SSD`, `## PSU`, `## Case`, `## Monitor` — `Model | Price, BYN | Discount |
   Config | Stores | Rating | Δ | Link` (empty categories keep the header-only table).
-- `## RAM` — `Capacity | Cheapest, BYN | Model | Layout | Stores | Rating |
-  30-day low | Link`.
+- `## RAM` — `Capacity | Cheapest, BYN | Model | Layout | Shop | Stores |
+  Rating | 30-day low | Link`.
 - `## Discounted RAM` — `Model | Price, BYN | Discount | Config | Stores | Rating |
   Δ | Link`.
 
@@ -48,17 +49,29 @@ truncated to fit Telegram's 1024-char limit with an `…and N more` overflow lin
 
 ## RAM section
 
-Two things, both on **onliner.by** `catalog.onliner.by` search API, DDR5 DIMM,
-≥5200 MHz, 16 GB = **1×16**, 32 GB = **1×32 or 2×16**:
+Filters for everything below: DDR5 DIMM, ≥5200 MHz, 16 GB = **1×16**, 32 GB =
+**1×32 or 2×16**.
 
-**Price tracking** (same mechanism as a price alert):
+**Price tracking** (same mechanism as a price alert) — cheapest in-stock offer
+overall across three shops:
 
 | Part | What is tracked | Alert trigger |
 |---|---|---|
-| 16 GB DDR5 stick | cheapest in-stock **1×16** | **new 30-day low** |
-| 32 GB DDR5 (**1×32 or 2×16**) | cheapest in-stock kit of either layout | **new 30-day low** |
+| 16 GB DDR5 stick | cheapest in-stock **1×16** across all shops | **new 30-day low** |
+| 32 GB DDR5 (**1×32 or 2×16**) | cheapest in-stock kit of either layout across all shops | **new 30-day low** |
 
-**RAM discounts**: separate discount-sorted API queries for 16gb / 32gb volumes,
+Sources fetched every run:
+
+- **onliner.by** — `catalog.onliner.by` search API (`volume_dram[from/to]` 16gb / 32gb)
+- **zeon.by** — cp1251 category HTML (`fp[3407]=ddr5 dimm`, `fp[3406]=16|32`).
+  From datacenter IPs (GitHub runners) zeon serves a small JS challenge that sets
+  `hg-client-security` + `hg-security` cookies; the fetcher reads both from the
+  challenge response and replays the request with them (same cookie reused for the
+  second query in the run).
+- **dns-shop.by** — `DDR5` category HTML, `group=avail`, all result pages; layout
+  and speed are read from the product spec bracket (`[16 ГБ x 2 шт, 5600 МГц, CL46]`)
+
+**RAM discounts** (onliner-only): separate discount-sorted API queries for 16gb / 32gb volumes,
 filtered to **≥30%** discount (onliner's % vs median across shops). No price cap —
 the 16/32 GB scope is the cap. Each qualifying discount deal is announced **once**
 via the same `sent` map as hardware deals; it re-notifies only when its **discount
@@ -68,7 +81,10 @@ as `ram.hist` / `ram.hist32` (day → lowest price, 30-day window); a 🔥 new l
 requires a **meaningful drop — at least 1% or 1 BYN** below the prior 30-day low,
 so slow penny-by-penny drift does not alert hourly. The notification history in
 `sent` is kept across temporary disappearances, so an item that flickers out and
-back does not re-announce the same discount.
+back does not re-announce the same discount. RAM history was re-baselined on
+2026-12-22 when zeon/dns-shop were re-added to the price tracker (the `## RAM`
+table shows the winning shop). The notification history in `sent` still keeps
+the previous onliner RAM discount entries.
 
 ## Delivery
 
