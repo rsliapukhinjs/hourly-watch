@@ -1,9 +1,9 @@
-name: Hourly watch
+name: Price watch
 
 on:
   # NOTE: GitHub's own `schedule` is not used. On this repo it never produced a
   # single `schedule` event (private+Free bug, still present after going public).
-  # Hourly runs are triggered externally via the workflow_dispatch API instead —
+  # Runs are triggered externally every 30 minutes via the workflow_dispatch API instead —
   # see SETUP-CRON.md. Keeping only workflow_dispatch avoids double messages if
   # GitHub's scheduler ever starts working.
   workflow_dispatch:

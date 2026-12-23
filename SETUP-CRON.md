@@ -1,10 +1,10 @@
-# Hourly trigger (GitHub's own cron does not work here)
+# External trigger — every 30 minutes (GitHub's own cron does not work here)
 
 GitHub's `schedule` never produced a single run for this repo (`event=schedule` → 0
 runs, while `workflow_dispatch` works every time). That is the known private-repo /
 Free-plan scheduler bug; making the repo public did not fix it either.
 So the workflow now has **only `workflow_dispatch`**, and an external scheduler
-calls it hourly. Downside: none — same job, same Telegram output.
+calls it every 30 minutes. Downside: none — same job, same Telegram output.
 
 ## Why an external trigger
 
@@ -32,9 +32,10 @@ Content-Type: application/json
 
 1. Sign up / log in at https://cron-job.org
 2. **Create cronjob**
-3. Title: `Hourly watch`
+3. Title: `Price watch`
 4. URL: `https://api.github.com/repos/rsliapukhinjs/hourly-watch/actions/workflows/449973396/dispatches`
-5. Schedule: **Every 1 hour**, at minute **5** (avoid :00 congestion)
+5. Schedule: **Every 30 minutes** (cron-job.org: *Every 30 minutes*, or a custom
+   `2,32 * * * *` schedule to avoid top-of-hour congestion)
 6. Expand **Advanced**:
    - Request method: **POST**
    - Headers:
@@ -53,7 +54,9 @@ Content-Type: application/json
 
 - Token only needs `Actions: write` on this repo; if it ever leaks, revoke it under
   Settings → Developer settings → Fine-grained tokens and create a new one.
-- Free cron-job.org allows 1-minute granularity; hourly is far below its limits.
+- Free cron-job.org allows 1-minute granularity; every 30 minutes is far below its limits.
+- Already have the hourly cronjob? Just edit its schedule to every 30 minutes — URL,
+  headers and body stay the same.
 - Alternative schedulers with the same request work equally well
   (cronjob.de, EasyCron, a Cloudflare Worker cron, or any always-on machine's `curl`).
 - If GitHub's own scheduler ever starts working, adding `schedule:` back would
