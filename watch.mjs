@@ -14,6 +14,9 @@ const result = await fn(state, Date.now(), fetch);
 if (result && result.state) {
   writeFileSync(new URL('state.json', here), JSON.stringify(result.state), 'utf8');
 }
+if (result && Array.isArray(result.notes) && result.notes.length) {
+  for (const note of result.notes) console.warn('[warn] ' + note);
+}
 const prompt = result && result.send && result.send.prompt;
 if (!prompt) {
   console.log('No message this run (silent).');

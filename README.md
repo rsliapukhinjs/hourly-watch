@@ -1,7 +1,7 @@
 # Deals watch — GitHub Actions + Telegram
 
-Every-30-minutes watch on **onliner.by**: hardware discounts ≥30% across four departments
-(**SSD · PSU · Case · Monitor**), plus a **RAM section** that tracks the cheapest
+Every-30-minutes watch on **onliner.by**: hardware discounts ≥30% across three departments
+(**PSU · Case · Monitor**), plus a **RAM section** that tracks the cheapest
 16 GB and 32 GB DDR5 and reports discounted RAM (≥30%). Results land in Telegram,
 and only when something fires.
 
@@ -21,7 +21,6 @@ and only when something fires.
 
 | Department | Endpoint | Filters | Price cap |
 |---|---|---|---|
-| SSD | `/search/ssd` | ≥512 GB · NVMe PCIe 4.0 x4 / 5.0 | ≤400 BYN |
 | PSU | `/search/powersupply` | ≥750 W · 80 PLUS Gold / Platinum / Titanium | ≤400 BYN |
 | Case | `/search/chassis` | ATX/micro-ATX · tempered glass · ≥2 included fans · no RGB/ARGB | ≤200 BYN |
 | Monitor | `/search/display` | 27″ exactly · IPS · ≥2560×1440 · ≥100 Hz | ≤600 BYN |
@@ -34,7 +33,7 @@ own section and table in the report.
 The `.md` contains **only category headings and tables** — no title, source or
 filter notes, summaries, footers, `Gone:` lines, excluded footnotes or notes:
 
-- `## SSD`, `## PSU`, `## Case`, `## Monitor` — `Model | Price, BYN | Discount |
+- `## PSU`, `## Case`, `## Monitor` — `Model | Price, BYN | Discount |
   Config | Stores | Rating | Δ | Link` (empty categories keep the header-only table).
 - `## RAM` — `Capacity | Cheapest, BYN | Model | Layout | Stores | Rating |
   30-day low | Link`.
@@ -49,13 +48,13 @@ truncated to fit Telegram's 1024-char limit with an `…and N more` overflow lin
 ## RAM section
 
 Two things, both on **onliner.by** `catalog.onliner.by` search API, DDR5 DIMM,
-≥5200 MHz, 16 GB = **1×16**, 32 GB = **1×32 or 2×16**:
+≥5200 MHz, 16 GB = **1×16 or 2×8**, 32 GB = **1×32 or 2×16**:
 
 **Price tracking** (same mechanism as a price alert):
 
 | Part | What is tracked | Alert trigger |
 |---|---|---|
-| 16 GB DDR5 stick | cheapest in-stock **1×16** | **new 30-day low** |
+| 16 GB DDR5 (**1×16 or 2×8**) | cheapest in-stock kit of either layout | **new 30-day low** |
 | 32 GB DDR5 (**1×32 or 2×16**) | cheapest in-stock kit of either layout | **new 30-day low** |
 
 **RAM discounts**: separate discount-sorted API queries for 16gb / 32gb volumes,
@@ -65,10 +64,10 @@ via the same `sent` map as hardware deals; it re-notifies only when its **discou
 percentage increases** (not on kopeck price drift). Slower 4800 MHz kits are never
 counted. History lives in `state.json`
 as `ram.hist` / `ram.hist32` (day → lowest price, 30-day window); a 🔥 new low
-requires a **meaningful drop — at least 1% or 1 BYN** below the prior 30-day low,
-so slow penny-by-penny drift does not alert on every run. The notification history in
-`sent` is kept across temporary disappearances, so an item that flickers out and
-back does not re-announce the same discount.
+requires a **meaningful drop — at least 10% and 10 BYN** below the prior 30-day low,
+so minor drift does not alert on every run. The notification history in
+`sent` is kept across temporary disappearances (pruned after 90 days unseen), so an item
+that flickers out and back does not re-announce the same discount.
 
 ## Delivery
 
@@ -77,12 +76,13 @@ A message is sent **only when at least one trigger fires**:
 - **New hardware deal** at ≥30%. Each deal is announced **once** — it is recorded in
   `state.json` (`sent`: id → best notified discount + price) and is not repeated
   on every run. It re-notifies only if its **discount grows** or its **price drops
-  meaningfully (≥1% or ≥1 BYN)**. Notified history is kept across temporary
-  disappearances, so returning items at the same discount stay quiet.
+  meaningfully (≥10% and ≥10 BYN)**. Notified history is kept across temporary
+  disappearances (pruned after 90 days unseen), so returning items at the same discount
+  stay quiet.
 - **New/changed RAM discount deal** at ≥30% (announced once; re-notifies only when
   the discount percentage increases).
-- **Meaningful new 30-day low** on the cheapest 16 GB or 32 GB RAM (≥1% or ≥1 BYN
-  below the prior low; kopeck drift is ignored).
+- **Meaningful new 30-day low** on the cheapest 16 GB or 32 GB RAM (≥10% and ≥10 BYN
+  below the prior low; minor drift is ignored).
 
 Otherwise the run is silent; state still updates, so Δ and `Gone` tracking stay
 correct.
