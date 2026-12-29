@@ -1,9 +1,9 @@
 # Deals watch — GitHub Actions + Telegram
 
-Every-30-minutes watch on **onliner.by**: hardware discounts ≥30% across three departments
+Every-30-minutes watch on **onliner.by**: hardware discounts ≥20% across three departments
 (**PSU · Case · Monitor**), plus a **RAM section** that tracks the cheapest
-16 GB and 32 GB DDR5 and reports discounted RAM (≥30%). Results land in Telegram,
-and only when something fires.
+16 GB and 32 GB DDR5 and reports discounted RAM (≥20%). Results land in Telegram
+immediately when something fires, or as a periodic summary every 6 hours.
 
 ## Files
 
@@ -17,11 +17,11 @@ and only when something fires.
 - `.github/workflows/watch.yml` — **dispatch-only** (see `SETUP-CRON.md`).
 - `SETUP-CRON.md` — external 30-minute trigger (cron-job.org → dispatch API).
 
-## Hardware filters (discount ≥30%, onliner's % vs median across shops)
+## Hardware filters (discount ≥20%, onliner's % vs median across shops)
 
 | Department | Endpoint | Filters | Price cap |
 |---|---|---|---|
-| PSU | `/search/powersupply` | ≥750 W · 80 PLUS Gold / Platinum / Titanium | ≤400 BYN |
+| PSU | `/search/powersupply` | ≥750 W · 80 PLUS Gold / Platinum / Titanium | ≤300 BYN |
 | Case | `/search/chassis` | ATX/micro-ATX · tempered glass · ≥2 included fans · no RGB/ARGB | ≤200 BYN |
 | Monitor | `/search/display` | 27″ exactly · IPS · ≥2560×1440 · ≥100 Hz | ≤600 BYN |
 
@@ -58,31 +58,36 @@ Two things, both on **onliner.by** `catalog.onliner.by` search API, DDR5 DIMM,
 | 32 GB DDR5 (**1×32 or 2×16**) | cheapest in-stock kit of either layout | **new 30-day low** |
 
 **RAM discounts**: separate discount-sorted API queries for 16gb / 32gb volumes,
-filtered to **≥30%** discount (onliner's % vs median across shops). No price cap —
+filtered to **≥20%** discount (onliner's % vs median across shops). No price cap —
 the 16/32 GB scope is the cap. Each qualifying discount deal is announced **once**
 via the same `sent` map as hardware deals; it re-notifies only when its **discount
 percentage increases** (not on kopeck price drift). Slower 4800 MHz kits are never
 counted. History lives in `state.json`
-as `ram.hist` / `ram.hist32` (day → lowest price, 30-day window); a 🔥 new low
-requires a **meaningful drop — at least 10% and 10 BYN** below the prior 30-day low,
-so minor drift does not alert on every run. The notification history in
-`sent` is kept across temporary disappearances (pruned after 90 days unseen), so an item
-that flickers out and back does not re-announce the same discount.
+as `ram.hist` / `ram.hist32` (day → lowest price, 30-day window) alongside the last
+notified anchor low (`ram.ref` / `ram.ref32`); a new low requires a **meaningful
+drop — at least 5% and 10 BYN** below the last notified 30-day low (so multi-step
+drops accumulate instead of silently ratcheting down, while minor drift stays quiet).
+The notification history in `sent` is kept across temporary disappearances (pruned
+after 90 days unseen), so an item that flickers out and back does not re-announce
+the same discount.
 
 ## Delivery
 
-A message is sent **only when at least one trigger fires**:
+A message is sent when at least one trigger fires, or when **6 hours** have elapsed
+since the last sent message:
 
-- **New hardware deal** at ≥30%. Each deal is announced **once** — it is recorded in
+- **New hardware deal** at ≥20%. Each deal is announced **once** — it is recorded in
   `state.json` (`sent`: id → best notified discount + price) and is not repeated
   on every run. It re-notifies only if its **discount grows** or its **price drops
-  meaningfully (≥10% and ≥10 BYN)**. Notified history is kept across temporary
+  meaningfully (≥5% and ≥10 BYN)**. Notified history is kept across temporary
   disappearances (pruned after 90 days unseen), so returning items at the same discount
   stay quiet.
-- **New/changed RAM discount deal** at ≥30% (announced once; re-notifies only when
+- **New/changed RAM discount deal** at ≥20% (announced once; re-notifies only when
   the discount percentage increases).
-- **Meaningful new 30-day low** on the cheapest 16 GB or 32 GB RAM (≥10% and ≥10 BYN
-  below the prior low; minor drift is ignored).
+- **Meaningful new 30-day low** on the cheapest 16 GB or 32 GB RAM (≥5% and ≥10 BYN
+  below the last notified 30-day low; minor drift is ignored).
+- **6-hour summary**: if no alert has been sent for 6 hours, a summary message is
+  delivered with current deal counts, cheapest RAM prices, and the full `.md` report.
 
 Otherwise the run is silent; state still updates, so Δ and `Gone` tracking stay
 correct.
