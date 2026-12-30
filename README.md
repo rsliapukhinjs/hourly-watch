@@ -1,10 +1,9 @@
 # Deals watch — GitHub Actions + Telegram
 
-Every-30-minutes watch on **onliner.by** across **PSU · Case · Monitor · RAM**.
-Tracks four complementary hardware deal signals (dual-threshold Onliner discounts,
-per-product 30-day lows, under-budget target picks, and tiered category-cheapest
-30-day lows), plus cheapest 16 GB / 32 GB DDR5 RAM and RAM deals (discounts ≥15%,
-per-kit 30-day lows, good-value targets).
+Every-30-minutes watch on **onliner.by** across **RAM · PSU · Case · Monitor**.
+Tracks complementary deal signals across every department (Onliner discounts,
+per-product 30-day lows, and under-budget good-value targets), plus cheapest
+16 GB / 32 GB DDR5 RAM 30-day lows.
 Results land in Telegram immediately when something fires, or as a periodic
 summary every 6 hours.
 
@@ -16,8 +15,8 @@ summary every 6 hours.
 - `automation-code.mjs` — the job code (Code Mode fragment: globals
   `state`/`now`/`fetch`, returns `{state, send:{prompt,changes}}`).
 - `state.json` — Δ baselines per department, per-product 30-day lows (`itemLow`),
-  tiered hardware cheapest history (`tierLow`), RAM price history (`ram`), and
-  dedup history (`sent`). The workflow commits it back after every run.
+  RAM price history (`ram`), and dedup history (`sent`). The workflow commits it
+  back after every run.
 - `.github/workflows/watch.yml` — **dispatch-only** (see `SETUP-CRON.md`).
 - `SETUP-CRON.md` — external 30-minute trigger (cron-job.org → dispatch API).
 
@@ -45,47 +44,32 @@ A hardware product enters its department table if it hits **any** of:
 
 Sorted by active 30d lows first, then discount descending, then lower price.
 
-## Tiered hardware cheapest (`## Hardware cheapest`)
-
-Applies the same 30-day rolling-low alert mechanism as RAM (`lowTrack`, ≥5% and
-≥10 BYN below the last notified 30-day anchor) to outlier-safe hardware tiers:
-
-| Tier | Filter |
-|---|---|
-| `PSU · 750W+ modular` | ATX, modular/semi-modular, ≥750 W, Gold+, ≥2 stores |
-| `PSU · 850W+ modular` | ATX, modular/semi-modular, ≥850 W, Gold+, ≥2 stores |
-| `Case · mATX/ATX (≥4★)` | Non-RGB, glass, ≥2 fans, rating ≥4.0 (≥3 rev), ≥2 stores |
-| `Case · ATX (≥4★)` | ATX-compatible, non-RGB, glass, ≥2 fans, rating ≥4.0 (≥3 rev), ≥2 stores |
-| `Monitor · 100–144 Hz (≥4★)` | 27″ 1440p IPS, 100–144 Hz, rating ≥4.0 (≥3 rev), ≥2 stores |
-| `Monitor · ≥165 Hz (≥4★)` | 27″ 1440p IPS, ≥165 Hz, rating ≥4.0 (≥3 rev), ≥2 stores |
-
 ## Report format (`watch-*.md`)
 
 The `.md` contains **only category headings and tables** — no title, source or
 filter notes, summaries, footers, `Gone:` lines, excluded footnotes or notes:
 
-- `## PSU`, `## Case`, `## Monitor` — `Model | Price, BYN | Discount | Signal |
-  Config | Stores | Rating | Δ | Link` (empty categories keep the header-only table).
-- `## Hardware cheapest` — `Tier | Cheapest, BYN | Model | Config | Stores |
-  Rating | 30-day low | Link`.
-- `## RAM` — `Capacity | Cheapest, BYN | Model | Layout | Stores | Rating |
-  30-day low | Link`.
-- `## RAM deals` — `Model | Price, BYN | Discount | Signal | Config | Stores |
-  Rating | Δ | Link`.
+- `## RAM` (first), `## PSU`, `## Case`, `## Monitor` — all four departments share
+  the same table structure: `Model | Price, BYN | Discount | Signal | Config |
+  Stores | Rating | Δ | Link` (empty categories keep the header-only table).
 
-Tables show the current active deals; `Δ` marks `new`, ↓/↑ price change, or `—`
-relative to the previous run. The **Telegram caption contains only the change
+Tables show the current active deals (plus the cheapest ≥2-store 16 GB and 32 GB
+kits in `## RAM`, deduplicated with deals and tagged `cheapest 16 GB` /
+`cheapest 32 GB` with their 30-day low). `Δ` marks `new`, ↓/↑ price change, or
+`—` relative to the previous run. The **Telegram caption contains only the change
 bullets** from `send.changes` (no title, summaries or “report attached” line;
 truncated to fit Telegram's 1024-char limit with an `…and N more` overflow line).
 
 ## RAM section
 
-Two things, both on **onliner.by** `catalog.onliner.by` search API, DDR5 DIMM,
-≥5200 MHz, 16 GB = **1×16 or 2×8**, 32 GB = **1×32 or 2×16**:
+Combined into a single `## RAM` table (first in the report) from **onliner.by**
+`catalog.onliner.by` search API, DDR5 DIMM, ≥5200 MHz, 16 GB = **1×16 or 2×8**,
+32 GB = **1×32 or 2×16**:
 
-- **Price tracking**: cheapest in-stock 16 GB and 32 GB kits sold by **≥2 stores**
-  vs. 30-day rolling anchor (`ram.hist`/`ram.ref`, `ram.hist32`/`ram.ref32`);
-  alerts on drops **≥5% and ≥10 BYN**.
+- **Cheapest baseline tracking**: cheapest in-stock 16 GB and 32 GB kits sold by
+  **≥2 stores** vs. 30-day rolling anchor (`ram.hist`/`ram.ref`,
+  `ram.hist32`/`ram.ref32`); always shown in `## RAM` (merged with any matching
+  deal row) and alerts on drops **≥5% and ≥10 BYN**.
 - **RAM deals**: every priced kit is scanned; a kit is listed if it hits any of:
   - **`30d low`** — drops ≥5% and ≥10 BYN below its own 30-day anchor
     (`state.itemLow`, same rules as hardware, any number of stores);
@@ -101,17 +85,15 @@ Two things, both on **onliner.by** `catalog.onliner.by` search API, DDR5 DIMM,
 A message is sent when at least one trigger fires, or when **6 hours** have elapsed
 since the last sent message:
 
-- **New / updated hardware deal** (from discount, per-product 30-day low, or
-  target price). Announced **once** via `sent` (kept across temporary
+- **New / updated RAM or hardware deal** (from discount, per-product 30-day low,
+  or target price). Announced **once** via `sent` (kept across temporary
   disappearances and pruned after 90 days unseen); re-notifies only if its
   **discount grows** or its **price drops meaningfully (≥5% and ≥10 BYN)**.
-- **New / updated RAM deal** (discount ≥15%, per-kit 30-day low, or target price),
-  with the same re-notify rules.
-- **Meaningful new 30-day low** on any **Hardware cheapest** tier or cheapest
-  **16 GB / 32 GB RAM** (≥5% and ≥10 BYN below the last notified anchor).
+- **Meaningful new 30-day low** on cheapest **16 GB / 32 GB RAM** (≥5% and ≥10 BYN
+  below the last notified anchor).
 - **6-hour summary**: if no alert has been sent for 6 hours, a summary message is
-  delivered with current deal counts, cheapest tier prices, cheapest RAM prices,
-  and the full `.md` report.
+  delivered with current counts per department, cheapest RAM prices, and the full
+  `.md` report.
 
 Otherwise the run is silent; state still updates, so Δ, per-product lows, and
 `Gone` tracking stay accurate.

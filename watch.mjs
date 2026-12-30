@@ -49,9 +49,9 @@ if (changes.length) {
 const caption = captionLines.join('\n').slice(0, 1000);
 
 function stripModelNumbers(text) {
-  // only inside table rows: drop the part-number that follows the speed, keep prose intact
+  // only inside table rows: drop the part-number that follows the speed, keep prose and Config (· CL..) intact
   return text.split('\n').map((line) =>
-    line.startsWith('|') ? line.replace(/(\d+ MHz) [^|]*?(?= \|)/g, '$1') : line
+    line.startsWith('|') ? line.replace(/(\d+ MHz) (?!·)[^|]*?(?= \|)/g, '$1') : line
   ).join('\n');
 }
 const mdText = stripModelNumbers(prompt);
