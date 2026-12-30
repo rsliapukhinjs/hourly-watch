@@ -12,6 +12,7 @@ const SWEET_DISC=12;        // Option 3: lower discount (%) when price is in the
 const SWEET_CAPS={psu:260,case:160,monitor:520};
 const CAPS={psu:300,case:200,monitor:600};
 const TARGET_CAPS={psu:240,case:145,monitor:485}; // Option 4: under-budget / good-value targets
+const RAM_TARGETS={16:900,32:1850};               // good-value RAM targets by capacity (GB)
 const DROP_HOLD_DAYS=3;     // Option 1: keep a fresh per-product 30d low visible while price holds
 const SUMMARY_MS=6*3600000-10*60000;
 
@@ -183,6 +184,42 @@ for(const id of Object.keys(itemLowPrev)){
   itemLowNow[id]=Object.assign({},e);
 }
 
+// update one product's 30-day low state; reports whether a meaningful drop is fresh / still holding
+const trackItemLow=function(i){
+  const prev=itemLowPrev[i.id];
+  let pLow=i.price,dLow=today,ref=i.price,rd=today;
+  let dropFrom=null,dropAt=null,dropDay=null,freshDrop=false;
+  if(prev&&prev.t&&prev.t>=cutoff){
+    const validLow=prev.d&&prev.d>=cutoff&&isFinite(+prev.p);
+    pLow=validLow?Math.min(+prev.p,i.price):i.price;
+    dLow=(validLow&&+prev.p<=i.price)?prev.d:today;
+    const validRef=prev.rd&&prev.rd>=cutoff&&isFinite(+prev.ref);
+    ref=validRef?+prev.ref:pLow;
+    rd=validRef?prev.rd:dLow;
+    if(prev.dropDay&&prev.dropDay>=dropHoldCutoff&&isFinite(+prev.dropFrom)&&isFinite(+prev.dropAt)){
+      dropFrom=+prev.dropFrom;
+      dropAt=+prev.dropAt;
+      dropDay=prev.dropDay;
+    }
+    if(meaningfulDrop(ref,i.price)){
+      freshDrop=true;
+      dropFrom=ref;
+      dropAt=i.price;
+      dropDay=today;
+      ref=i.price;
+      rd=today;
+    }
+  }
+  const holdDrop=!!(dropDay&&dropDay>=dropHoldCutoff&&dropFrom!=null&&meaningfulDrop(dropFrom,i.price));
+  const rec={p:pLow,d:dLow,ref:ref,rd:rd,t:today};
+  if(holdDrop){rec.dropFrom=dropFrom;rec.dropAt=Math.min(dropAt!=null?dropAt:i.price,i.price);rec.dropDay=dropDay;}
+  itemLowNow[i.id]=rec;
+  return {freshDrop:freshDrop,isDrop:holdDrop,dropFrom:holdDrop?dropFrom:null,dropPct:holdDrop?(dropFrom-i.price)/dropFrom*100:0};
+};
+const dealOrder=function(a,b){
+  return (b.isDrop?1:0)-(a.isDrop?1:0)||b.disc-a.disc||a.price-b.price;
+};
+
 const deals=[];
 for(const kind of KINDS){
   const cur=st[kind]||{prev:{items:[]}};
@@ -193,55 +230,23 @@ for(const kind of KINDS){
   }else{
     qualified=[];
     for(const i of pools[kind]){
-      // update per-product 30-day low state
-      const prev=itemLowPrev[i.id];
-      let pLow=i.price,dLow=today,ref=i.price,rd=today;
-      let dropFrom=null,dropAt=null,dropDay=null,freshDrop=false;
-      if(prev&&prev.t&&prev.t>=cutoff){
-        const validLow=prev.d&&prev.d>=cutoff&&isFinite(+prev.p);
-        pLow=validLow?Math.min(+prev.p,i.price):i.price;
-        dLow=(validLow&&+prev.p<=i.price)?prev.d:today;
-        const validRef=prev.rd&&prev.rd>=cutoff&&isFinite(+prev.ref);
-        ref=validRef?+prev.ref:pLow;
-        rd=validRef?prev.rd:dLow;
-        if(prev.dropDay&&prev.dropDay>=dropHoldCutoff&&isFinite(+prev.dropFrom)&&isFinite(+prev.dropAt)){
-          dropFrom=+prev.dropFrom;
-          dropAt=+prev.dropAt;
-          dropDay=prev.dropDay;
-        }
-        if(meaningfulDrop(ref,i.price)){
-          freshDrop=true;
-          dropFrom=ref;
-          dropAt=i.price;
-          dropDay=today;
-          ref=i.price;
-          rd=today;
-        }
-      }
-      const holdDrop=!!(dropDay&&dropDay>=dropHoldCutoff&&dropFrom!=null&&meaningfulDrop(dropFrom,i.price));
-      const rec={p:pLow,d:dLow,ref:ref,rd:rd,t:today};
-      if(holdDrop){rec.dropFrom=dropFrom;rec.dropAt=Math.min(dropAt!=null?dropAt:i.price,i.price);rec.dropDay=dropDay;}
-      itemLowNow[i.id]=rec;
-
+      const low=trackItemLow(i);
       const discKind=isDiscountDeal(kind,i);
       const targetHit=isTargetValue(kind,i);
       const reasons=[];
       if(discKind==='disc')reasons.push('disc');
       else if(discKind==='sweet')reasons.push('sweet');
-      if(holdDrop)reasons.push('30d low');
+      if(low.isDrop)reasons.push('30d low');
       if(targetHit)reasons.push('target');
 
       if(reasons.length){
-        const dropPct=holdDrop&&dropFrom?((dropFrom-i.price)/dropFrom*100):0;
         qualified.push({
           id:i.id,n:i.n,cfg:i.cfg,price:i.price,offers:i.offers,disc:i.disc,med:i.med,r:i.r,rc:i.rc,u:i.u,
-          why:reasons,freshDrop:freshDrop,isDrop:holdDrop,dropFrom:holdDrop?dropFrom:null,dropPct:dropPct
+          why:reasons,freshDrop:low.freshDrop,isDrop:low.isDrop,dropFrom:low.dropFrom,dropPct:low.dropPct
         });
       }
     }
-    qualified.sort(function(a,b){
-      return (b.isDrop?1:0)-(a.isDrop?1:0)||b.disc-a.disc||a.price-b.price;
-    });
+    qualified.sort(dealOrder);
   }
   newStates[kind]={prev:{items:qualified}};
   for(const i of qualified)deals.push({kind:kind,item:i});
@@ -277,13 +282,8 @@ newStates.tierLow=tierNow;
 
 /* ---------- RAM: cheapest 16 GB (1x16 or 2x8) and cheapest 32 GB (1x32 or 2x16), vs 30-day low ---------- */
 const RAM_MIN_HZ=5200;
-const ramFeed=async function(qs,order){
-  try{
-    const r=await fetch('https://catalog.onliner.by/sdapi/catalog.api/search/dram?dramkit%5B0%5D=ddr5dimm&'+qs+'&order='+(order||'price%3Aasc')+'&limit=50&page=1',{headers:apiHd});
-    if(r.status!==200)return null;
-    let j=null;try{j=await r.json();}catch(e){}
-    return j&&Array.isArray(j.products)?j.products:null;
-  }catch(e){return null;}
+const ramUrl=function(gb){
+  return 'https://catalog.onliner.by/sdapi/catalog.api/search/dram?dramkit%5B0%5D=ddr5dimm&volume_dram%5Bfrom%5D='+gb+'gb&volume_dram%5Bto%5D='+gb+'gb';
 };
 const parseRam=function(p){
   if(!p||!p.prices||!p.prices.price_min)return null;
@@ -299,51 +299,56 @@ const parseRam=function(p){
     med:p.sale&&p.sale.min_prices_median?+p.sale.min_prices_median.amount:null,
     r:p.reviews&&p.reviews.rating?p.reviews.rating/10:0,rc:p.reviews&&p.reviews.count?p.reviews.count:0,u:p.html_url||''};
 };
-const raw16=await ramFeed('volume_dram%5Bfrom%5D=16gb&volume_dram%5Bto%5D=16gb');
-const raw32=await ramFeed('volume_dram%5Bfrom%5D=32gb&volume_dram%5Bto%5D=32gb');
-const rawDisc16=await ramFeed('volume_dram%5Bfrom%5D=16gb&volume_dram%5Bto%5D=16gb','discount%3Adesc');
-const rawDisc32=await ramFeed('volume_dram%5Bfrom%5D=32gb&volume_dram%5Bto%5D=32gb','discount%3Adesc');
-if(!raw16)notes.push('RAM 16 GB feed unavailable');
-if(!raw32)notes.push('RAM 32 GB feed unavailable');
-if(!rawDisc16)notes.push('RAM 16 GB discount feed unavailable');
-if(!rawDisc32)notes.push('RAM 32 GB discount feed unavailable');
-const pickRam=function(prods,gb,modsAllowed){
-  if(prods==null)return null;
-  const fast=[];
-  for(const raw of prods){
-    const x=parseRam(raw);
-    if(!x||x.gb!==gb||modsAllowed.indexOf(x.mods)<0||x.hz<RAM_MIN_HZ||!x.price||x.price<=0)continue;
-    fast.push(x);
+// every priced kit of one capacity (price order lists only in-stock kits: ~3 pages for 16 GB, ~6 for 32 GB)
+const ramPool=async function(gb){
+  const raw=await fetchPages(ramUrl(gb),'price%3Aasc',10);
+  if(!raw){
+    notes.push('RAM '+gb+' GB feed unavailable, showing last snapshot');
+    return null;
   }
-  fast.sort(function(a,b){return a.price-b.price;});
-  return fast[0]||null;
+  const list=[],seen=new Set();
+  for(const p of raw){
+    const x=parseRam(p);
+    if(!x||x.gb!==gb||(x.mods!==1&&x.mods!==2)||x.hz<RAM_MIN_HZ||!(x.price>0)||seen.has(x.id))continue;
+    seen.add(x.id);
+    list.push(x);
+  }
+  return list;
 };
-const min16=pickRam(raw16,16,[1,2]);
-const min32=pickRam(raw32,32,[1,2]);
+const ramPools={16:await ramPool(16),32:await ramPool(32)};
+// cheapest kit sold by at least 2 stores, so a single-store listing can't set the 30-day anchor
+const pickRam=function(pool){
+  return (pool||[]).filter(function(x){return x.offers>=2;}).sort(function(a,b){return a.price-b.price;})[0]||null;
+};
+const min16=pickRam(ramPools[16]);
+const min32=pickRam(ramPools[32]);
 
-const ramDeals=[];
-const ramSeen=new Set();
-const collectRamDeals=function(prods,gb,modsAllowed){
-  if(prods==null)return;
-  for(const raw of prods){
-    const x=parseRam(raw);
-    if(!x||x.gb!==gb||modsAllowed.indexOf(x.mods)<0||x.hz<RAM_MIN_HZ||!x.price||x.price<=0)continue;
-    if(x.disc<MIN_DISC)continue;
-    if(ramSeen.has(x.id))continue;
-    ramSeen.add(x.id);
-    ramDeals.push({kind:'ram',item:x});
-  }
-};
-collectRamDeals(rawDisc16,16,[1,2]);
-collectRamDeals(rawDisc32,32,[1,2]);
-ramDeals.sort(function(a,b){return b.item.disc-a.item.disc||a.item.price-b.item.price;});
 const ramPrevItems=(st.ramDisc&&Array.isArray(st.ramDisc.items))?st.ramDisc.items:[];
 const ramPrevMap=new Map(ramPrevItems.map(function(i){return [i.id,i];}));
+const ramItems=[];
+for(const gb of [16,32]){
+  if(ramPools[gb]==null){
+    for(const i of ramPrevItems)if(i.gb===gb)ramItems.push(i);
+    continue;
+  }
+  for(const x of ramPools[gb]){
+    const low=trackItemLow(x);
+    const reasons=[];
+    if(x.disc>=MIN_DISC)reasons.push('disc');
+    if(low.isDrop)reasons.push('30d low');
+    if(x.offers>=2&&x.price<=RAM_TARGETS[gb])reasons.push('target');
+    if(reasons.length)ramItems.push(Object.assign({},x,low,{why:reasons}));
+  }
+}
+ramItems.sort(dealOrder);
+const ramDeals=ramItems.map(function(i){return {kind:'ram',item:i};});
 newStates.ramDisc={items:ramDeals.map(function(d){return d.item;})};
 
 const t16=lowTrack(st.ram&&st.ram.hist,st.ram&&st.ram.ref,min16);
-const t32=lowTrack(st.ram&&st.ram.hist32,st.ram&&st.ram.ref32,min32);
-newStates.ram={hist:t16.hist,hist32:t32.hist,ref:t16.ref,ref32:t32.ref,last:min16?min16.price:null,last32:min32?min32.price:null};
+// one-time reset: drop the 32 GB history from before the 2-store rule (a brief ~1625 BYN dip blocked alerts)
+const ram32Ok=!!(st.ram&&st.ram.multiStore);
+const t32=lowTrack(ram32Ok?st.ram.hist32:null,ram32Ok?st.ram.ref32:null,min32);
+newStates.ram={multiStore:true,hist:t16.hist,hist32:t32.hist,ref:t16.ref,ref32:t32.ref,last:min16?min16.price:null,last32:min32?min32.price:null};
 
 /* ---------- notifications & deduplication ---------- */
 const prevMaps={};
@@ -360,24 +365,16 @@ for(const id of Object.keys(sentPrev)){
   const seen=s.t||today;
   if(seen>=sentCutoff)sentNow[id]={d:s.d,p:s.p,t:seen};
 }
-// hardware: announce once; re-notify on higher discount or meaningful (>=5% and >=10 BYN) price drop
-const markHardware=function(i){
+// announce once; re-notify on higher discount or meaningful (>=5% and >=10 BYN) price drop
+const markDeal=function(i){
   const s=sentPrev[i.id];
   const isFresh=!s||i.disc>s.d||meaningfulDrop(s.p,i.price);
   if(isFresh)sentNow[i.id]={d:s?Math.max(s.d,i.disc):i.disc,p:s?Math.min(s.p,i.price):i.price,t:today};
   else if(sentNow[i.id])sentNow[i.id].t=today;
   return isFresh;
 };
-// RAM discount deals: re-notify only when the discount percentage itself increases
-const markRamDeal=function(i){
-  const s=sentPrev[i.id];
-  const isFresh=!s||i.disc>s.d;
-  if(isFresh)sentNow[i.id]={d:s?Math.max(s.d,i.disc):i.disc,p:s?Math.min(s.p,i.price):i.price,t:today};
-  else if(sentNow[i.id])sentNow[i.id].t=today;
-  return isFresh;
-};
-const freshDeals=deals.filter(function(d){return markHardware(d.item);});
-const freshRamDeals=ramDeals.filter(function(d){return markRamDeal(d.item);});
+const freshDeals=deals.filter(function(d){return markDeal(d.item);});
+const freshRamDeals=ramDeals.filter(function(d){return markDeal(d.item);});
 newStates.sent=sentNow;
 
 const goneBy={psu:[],case:[],monitor:[]};
@@ -430,8 +427,8 @@ if(!hasAlert){
   if(min32)ramParts.push('32 GB '+money(min32.price)+' BYN');
   if(ramParts.length)changeLines.push('RAM cheapest: '+ramParts.join(' · '));
 }
-for(const d of freshDeals){
-  const i=d.item,s=sentPrev[i.id],label=NAMES[d.kind];
+for(const d of freshDeals.concat(freshRamDeals)){
+  const i=d.item,s=sentPrev[i.id],label=d.kind==='ram'?'RAM':NAMES[d.kind];
   const tag=whyTag(i);
   if(!s){
     const discTxt=i.disc>0?', −'+i.disc+'%':'';
@@ -443,14 +440,6 @@ for(const d of freshDeals){
     if(meaningfulDrop(s.p,i.price))reasons.push('price '+money(s.p)+' → '+money(i.price)+' BYN');
     if(!reasons.length)reasons.push('now '+money(i.price)+' BYN'+(i.disc>0?', −'+i.disc+'%':''));
     changeLines.push('UPDATED '+label+' ['+tag+']: '+shortName(i.n)+' — '+reasons.join('; '));
-  }
-}
-for(const d of freshRamDeals){
-  const i=d.item,s=sentPrev[i.id];
-  if(!s){
-    changeLines.push('NEW RAM discount: '+shortName(i.n)+' — '+money(i.price)+' BYN, −'+i.disc+'%');
-  }else{
-    changeLines.push('HIGHER RAM discount: '+shortName(i.n)+' — −'+s.d+'% → −'+i.disc+'%, now '+money(i.price)+' BYN');
   }
 }
 for(const x of tierAlerts){
@@ -470,7 +459,7 @@ for(const k of KINDS){
   for(const pi of goneBy[k])changeLines.push('GONE '+NAMES[k]+' deal: '+shortName(pi.n)+' (was '+money(pi.price)+' BYN)');
 }
 for(const pi of goneRam){
-  changeLines.push('GONE RAM discount: '+shortName(pi.n)+' (was '+money(pi.price)+' BYN)');
+  changeLines.push('GONE RAM deal: '+shortName(pi.n)+' (was '+money(pi.price)+' BYN)');
 }
 
 const cell=function(s){return String(s==null?'':s).replace(/\|/g,'/').replace(/\s*\n\s*/g,' ');};
@@ -538,13 +527,13 @@ ramRow('16 GB',min16,t16);
 ramRow('32 GB',min32,t32);
 
 out.push('');
-out.push('## Discounted RAM');
+out.push('## RAM deals');
 out.push('');
-out.push('| Model | Price, BYN | Discount | Config | Stores | Rating | Δ | Link |');
-out.push('|---|---:|---:|---|---:|---|---|---|');
+out.push('| Model | Price, BYN | Discount | Signal | Config | Stores | Rating | Δ | Link |');
+out.push('|---|---:|---:|---|---|---:|---|---|---|');
 for(const d of ramDeals){
   const i=d.item;
   const cfg=layoutTag(i)+' · '+i.hz+' MHz'+(i.cl?' · CL'+i.cl:'');
-  out.push('| '+cell(i.n)+' | '+money(i.price)+' | −'+i.disc+'% | '+cfg+' | '+i.offers+' | '+ratingOf(i)+' | '+ramDeltaOf(d)+' | [open]('+i.u+') |');
+  out.push('| '+cell(i.n)+' | '+money(i.price)+' | '+(i.disc>0?'−'+i.disc+'%':'—')+' | '+cell(whyTag(i))+' | '+cfg+' | '+i.offers+' | '+ratingOf(i)+' | '+ramDeltaOf(d)+' | [open]('+i.u+') |');
 }
 return {state:newStates,notes:notes,send:{prompt:out.join('\n'),changes:changeLines}};

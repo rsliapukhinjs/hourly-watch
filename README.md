@@ -3,7 +3,8 @@
 Every-30-minutes watch on **onliner.by** across **PSU · Case · Monitor · RAM**.
 Tracks four complementary hardware deal signals (dual-threshold Onliner discounts,
 per-product 30-day lows, under-budget target picks, and tiered category-cheapest
-30-day lows), plus cheapest 16 GB / 32 GB DDR5 RAM and discounted RAM (≥15%).
+30-day lows), plus cheapest 16 GB / 32 GB DDR5 RAM and RAM deals (discounts ≥15%,
+per-kit 30-day lows, good-value targets).
 Results land in Telegram immediately when something fires, or as a periodic
 summary every 6 hours.
 
@@ -69,8 +70,8 @@ filter notes, summaries, footers, `Gone:` lines, excluded footnotes or notes:
   Rating | 30-day low | Link`.
 - `## RAM` — `Capacity | Cheapest, BYN | Model | Layout | Stores | Rating |
   30-day low | Link`.
-- `## Discounted RAM` — `Model | Price, BYN | Discount | Config | Stores | Rating |
-  Δ | Link`.
+- `## RAM deals` — `Model | Price, BYN | Discount | Signal | Config | Stores |
+  Rating | Δ | Link`.
 
 Tables show the current active deals; `Δ` marks `new`, ↓/↑ price change, or `—`
 relative to the previous run. The **Telegram caption contains only the change
@@ -82,13 +83,18 @@ truncated to fit Telegram's 1024-char limit with an `…and N more` overflow lin
 Two things, both on **onliner.by** `catalog.onliner.by` search API, DDR5 DIMM,
 ≥5200 MHz, 16 GB = **1×16 or 2×8**, 32 GB = **1×32 or 2×16**:
 
-- **Price tracking**: cheapest in-stock 16 GB and 32 GB kits vs. 30-day rolling
-  anchor (`ram.hist`/`ram.ref`, `ram.hist32`/`ram.ref32`); alerts on drops
-  **≥5% and ≥10 BYN**.
-- **RAM discounts**: separate discount-sorted API queries for 16 GB / 32 GB
-  volumes, filtered to **≥15%** discount (onliner's % vs median across shops).
-  Each qualifying deal is announced once via `sent` and re-notifies only when
-  its discount percentage increases. Slower 4800 MHz kits are never counted.
+- **Price tracking**: cheapest in-stock 16 GB and 32 GB kits sold by **≥2 stores**
+  vs. 30-day rolling anchor (`ram.hist`/`ram.ref`, `ram.hist32`/`ram.ref32`);
+  alerts on drops **≥5% and ≥10 BYN**.
+- **RAM deals**: every priced kit is scanned; a kit is listed if it hits any of:
+  - **`30d low`** — drops ≥5% and ≥10 BYN below its own 30-day anchor
+    (`state.itemLow`, same rules as hardware, any number of stores);
+  - **`disc`** — onliner discount **≥15%** (no 12% sweet-spot rule for RAM);
+  - **`target`** — ≥2 stores and **≤900 BYN (16 GB)** / **≤1850 BYN (32 GB)**
+    (`RAM_TARGETS`).
+
+  Announced once via `sent`; re-notifies like hardware, on a higher discount or a
+  meaningful price drop. Slower 4800 MHz kits are never counted.
 
 ## Delivery
 
@@ -99,7 +105,8 @@ since the last sent message:
   target price). Announced **once** via `sent` (kept across temporary
   disappearances and pruned after 90 days unseen); re-notifies only if its
   **discount grows** or its **price drops meaningfully (≥5% and ≥10 BYN)**.
-- **New / higher RAM discount deal** at ≥15%.
+- **New / updated RAM deal** (discount ≥15%, per-kit 30-day low, or target price),
+  with the same re-notify rules.
 - **Meaningful new 30-day low** on any **Hardware cheapest** tier or cheapest
   **16 GB / 32 GB RAM** (≥5% and ≥10 BYN below the last notified anchor).
 - **6-hour summary**: if no alert has been sent for 6 hours, a summary message is
