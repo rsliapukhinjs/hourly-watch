@@ -21,13 +21,14 @@ summary every 6 hours.
 ## Hardware filters & deal signals
 
 All three hardware departments scan the filtered pool under your price caps (PSU
-and Monitor scan up to 2×50 pages by price; Case scans 2×50 by discount + 3×50
-by price so RGB cases never crowd out non-RGB discounts):
+and Monitor scan up to 2×50 pages by price; Case scans up to 6×50 plain black
+cases with no case lighting or backlight controller and excludes any with lit
+fans via Onliner's `coocolor_shassis` facet):
 
 | Department | Endpoint | Base filters | Price cap |
 |---|---|---|---|
 | PSU | `/search/powersupply` | **ATX only** (excludes 1U/server) · ≥750 W · 80 PLUS Gold / Platinum / Titanium | ≤300 BYN |
-| Case | `/search/chassis` | ATX/micro-ATX · tempered glass · ≥2 included fans · no RGB/ARGB | ≤200 BYN |
+| Case | `/search/chassis` | ATX/micro-ATX · tempered glass · ≥2 included fans · plain black only · no RGB/ARGB/lit fans or case lighting | ≤200 BYN |
 | Monitor | `/search/display` | 27″ exactly · IPS · ≥2560×1440 · ≥100 Hz | ≤600 BYN |
 
 A product (hardware or RAM) enters its department table if it hits **either** of:
@@ -56,8 +57,9 @@ truncated to fit Telegram's 1024-char limit with an `…and N more` overflow lin
 ## RAM section
 
 Combined into a single `## RAM` table (first in the report) from **onliner.by**
-`catalog.onliner.by` search API, DDR5 DIMM, ≥5200 MHz, 16 GB = **1×16 or 2×8**,
-32 GB = **1×32 or 2×16**. Every priced kit is scanned and listed if it hits:
+`catalog.onliner.by` search API, DDR5 DIMM, ≥5200 MHz, 16 GB = **1×16 or 2×8**
+(≤1000 BYN), 32 GB = **1×32 or 2×16** (≤1500 BYN). Every priced kit under its
+cap is scanned and listed if it hits:
 
 - **`30d low`** — drops ≥10% and ≥10 BYN below its own 30-day anchor
   (`state.itemLow`, same rules as hardware);

@@ -1,13 +1,16 @@
 const st=state||{psu:{prev:{items:[]}},case:{prev:{items:[]}},monitor:{prev:{items:[]}}};
 const money=function(n){return n.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const enU=function(s){return s.replace(/золотой сертификат 80 Plus/gi,'Gold 80 Plus').replace(/платиновый сертификат 80 Plus/gi,'Platinum 80 Plus').replace(/титановый сертификат 80 Plus/gi,'Titanium 80 Plus').replace(/серебряный сертификат 80 Plus/gi,'Silver 80 Plus').replace(/бронзовый сертификат 80 Plus/gi,'Bronze 80 Plus').replace(/базовый сертификат 80 Plus/gi,'Basic 80 Plus').replace(/золотой сертификат/gi,'Gold').replace(/платиновый сертификат/gi,'Platinum').replace(/титановый сертификат/gi,'Titanium').replace(/серебряный сертификат/gi,'Silver').replace(/бронзовый сертификат/gi,'Bronze').replace(/базовый сертификат/gi,'Basic').replace(/полумодульный/g,'semi-modular').replace(/модульный/g,'modular').replace(/вентилятор/g,'fan').replace(/без fanов/g,'no fans').replace(/черный/g,'black').replace(/белый/g,'white').replace(/серый/g,'gray').replace(/синий/g,'blue').replace(/красный/g,'red').replace(/зеленый/g,'green').replace(/желтый/g,'yellow').replace(/фиолетовый/g,'purple').replace(/розовый/g,'pink').replace(/голубой/g,'light blue').replace(/БП отсутствует/g,'PSU not included').replace(/для плат/g,'for boards').replace(/яркость/g,'brightness').replace(/нит/g,'nits').replace(/глубина/g,'depth').replace(/бит/g,'bit').replace(/изогнутый/g,'curved').replace(/кривизна/g,'curvature').replace(/рантайм/g,'runtime').replace(/модулей/g,'modules').replace(/модуля/g,'modules').replace(/модуль/g,'module').replace(/по (\d+)/g,'x$1').replace(/ГБ/g,'GB').replace(/ТБ/g,'TB').replace(/Вт/g,'W').replace(/МГц/g,'MHz').replace(/Гц/g,'Hz').replace(/МБайт\/с/g,'MB/s');};
-const rgbRe=/RGB|ARGB|многоцветн/i;
+const rgbRe=/RGB|ARGB|многоцветн|подсветк/i;
+const plainBlackRe=/^\s*цвет\s+черный\s*$/i;
+const nonBlackNameRe=/\bwhite\b|бел(?:ый|ая|ое)/i;
 const atxPsuRe=/^ATX\b/i;
 
 /* ---------- thresholds ---------- */
 const MIN_DISC=15;          // Onliner discount (%) threshold
 const MIN_DROP_PCT=0.10;    // per-product 30d low drop threshold (10%)
 const CAPS={psu:300,case:200,monitor:600};
+const RAM_CAPS={16:1000,32:1500};
 const DROP_HOLD_DAYS=3;     // keep a fresh per-product 30d low visible while price holds
 const SUMMARY_MS=6*3600000-10*60000;
 
@@ -23,9 +26,11 @@ const meaningfulDrop=function(prev,cur){return cur<=prev-Math.max(10,prev*MIN_DR
 
 const BASE_URLS={
   psu:'https://catalog.onliner.by/sdapi/catalog.api/search/powersupply?power_sup%5Bfrom%5D=750&80plus_conform%5B0%5D=golden&80plus_conform%5B1%5D=platinum&80plus_conform%5B2%5D=titanium&price%5Bto%5D=300',
-  case:'https://catalog.onliner.by/sdapi/catalog.api/search/chassis?formfactor%5B0%5D=atx&formfactor%5B1%5D=matx&material_window%5B0%5D=glass&price%5Bto%5D=200&fans_chassis=1&num_fun_chassis%5Bfrom%5D=2',
+  case:'https://catalog.onliner.by/sdapi/catalog.api/search/chassis?formfactor%5B0%5D=atx&formfactor%5B1%5D=matx&material_window%5B0%5D=glass&price%5Bto%5D=200&fans_chassis=1&num_fun_chassis%5Bfrom%5D=2&color_shassis%5B0%5D=black&case_illuminat=0&case_illumctrl=0',
   monitor:'https://catalog.onliner.by/sdapi/catalog.api/search/display?diagonal%5Bfrom%5D=270&diagonal%5Bto%5D=270&matrix_type_d%5B0%5D=ips&resolution%5Bfrom%5D=2560x1440&disp_refreshrate%5Bfrom%5D=100hz&price%5Bto%5D=600'
 };
+const CASE_LIT_FANS=['multicolor','argb','rgbfix','white','blue','green','red','orange','magenta','dblue']
+  .map(function(v,i){return 'coocolor_shassis%5B'+i+'%5D='+v;}).join('&');
 const NAMES={psu:'PSU',case:'Case',monitor:'Monitor'};
 const KINDS=['psu','case','monitor'];
 const apiHd={'Accept':'application/json','User-Agent':'price-tracker/1.0 (personal use)'};
@@ -57,7 +62,11 @@ const parseHw=function(kind,p){
   const descList=Array.isArray(p.description_list)?p.description_list:[];
   const rawDesc=descList.join(' ');
   const rgb=rgbRe.test(name+' '+rawDesc);
-  if(kind==='case'&&rgb)return null;
+  if(kind==='case'){
+    if(rgb||nonBlackNameRe.test(name))return null;
+    const colorLine=descList.find(function(s){return /цвет/i.test(s);});
+    if(colorLine&&!plainBlackRe.test(colorLine))return null;
+  }
   if(kind==='psu'&&!atxPsuRe.test(descList[0]||''))return null;
   return {
     id:String(p.id),
@@ -81,21 +90,16 @@ const pools={psu:null,case:null,monitor:null};
 for(const kind of KINDS){
   let raw=null;
   if(kind==='case'){
-    // Fetch both discount-sorted (2x50 so RGB cases don't crowd out non-RGB discounts) and cheapest (3x50)
-    const byDisc=await fetchPages(BASE_URLS.case,'discount%3Adesc',2);
-    const byPrice=await fetchPages(BASE_URLS.case,'price%3Aasc',3);
-    if(byDisc||byPrice){
+    // Fetch plain black cases without case lighting/controller, and exclude any with lit fans
+    const allBlack=await fetchPages(BASE_URLS.case,'price%3Aasc',6);
+    const litFans=allBlack?await fetchPages(BASE_URLS.case+'&'+CASE_LIT_FANS,'price%3Aasc',6):null;
+    if(allBlack&&litFans){
+      const litIds=new Set();
+      for(const p of litFans)if(p&&p.id!=null)litIds.add(String(p.id));
       raw=[];
-      const seen=new Set();
-      for(const arr of [byDisc,byPrice]){
-        if(!arr)continue;
-        for(const p of arr){
-          if(!p||p.id==null)continue;
-          const sid=String(p.id);
-          if(seen.has(sid))continue;
-          seen.add(sid);
-          raw.push(p);
-        }
+      for(const p of allBlack){
+        if(!p||p.id==null||litIds.has(String(p.id)))continue;
+        raw.push(p);
       }
     }
   }else{
@@ -191,10 +195,10 @@ for(const kind of KINDS){
 }
 newStates.itemLow=itemLowNow;
 
-/* ---------- RAM: 16 GB (1x16 or 2x8) and 32 GB (1x32 or 2x16), >= 5200 MHz ---------- */
+/* ---------- RAM: 16 GB (1x16 or 2x8, <=1000 BYN) and 32 GB (1x32 or 2x16, <=1500 BYN), >= 5200 MHz ---------- */
 const RAM_MIN_HZ=5200;
 const ramUrl=function(gb){
-  return 'https://catalog.onliner.by/sdapi/catalog.api/search/dram?dramkit%5B0%5D=ddr5dimm&volume_dram%5Bfrom%5D='+gb+'gb&volume_dram%5Bto%5D='+gb+'gb';
+  return 'https://catalog.onliner.by/sdapi/catalog.api/search/dram?dramkit%5B0%5D=ddr5dimm&volume_dram%5Bfrom%5D='+gb+'gb&volume_dram%5Bto%5D='+gb+'gb&price%5Bto%5D='+RAM_CAPS[gb];
 };
 const parseRam=function(p){
   if(!p||!p.prices||!p.prices.price_min)return null;
@@ -210,8 +214,9 @@ const parseRam=function(p){
     med:p.sale&&p.sale.min_prices_median?+p.sale.min_prices_median.amount:null,
     r:p.reviews&&p.reviews.rating?p.reviews.rating/10:0,rc:p.reviews&&p.reviews.count?p.reviews.count:0,u:p.html_url||''};
 };
-// every priced kit of one capacity (price order lists only in-stock kits: ~3 pages for 16 GB, ~6 for 32 GB)
+// every priced kit of one capacity under its price cap
 const ramPool=async function(gb){
+  const cap=RAM_CAPS[gb];
   const raw=await fetchPages(ramUrl(gb),'price%3Aasc',10);
   if(!raw){
     notes.push('RAM '+gb+' GB feed unavailable, showing last snapshot');
@@ -220,7 +225,7 @@ const ramPool=async function(gb){
   const list=[],seen=new Set();
   for(const p of raw){
     const x=parseRam(p);
-    if(!x||x.gb!==gb||(x.mods!==1&&x.mods!==2)||x.hz<RAM_MIN_HZ||!(x.price>0)||seen.has(x.id))continue;
+    if(!x||x.gb!==gb||(x.mods!==1&&x.mods!==2)||x.hz<RAM_MIN_HZ||!(x.price>0)||x.price>cap||seen.has(x.id))continue;
     seen.add(x.id);
     list.push(x);
   }
@@ -233,7 +238,7 @@ const ramPrevMap=new Map(ramPrevItems.map(function(i){return [i.id,i];}));
 const ramItems=[];
 for(const gb of [16,32]){
   if(ramPools[gb]==null){
-    for(const i of ramPrevItems)if(i.gb===gb)ramItems.push(i);
+    for(const i of ramPrevItems)if(i.gb===gb&&i.price<=RAM_CAPS[gb])ramItems.push(i);
     continue;
   }
   for(const x of ramPools[gb]){
